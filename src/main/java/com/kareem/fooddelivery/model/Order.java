@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/** Base order = standard rules. ExpressOrder and ScheduledOrder override the hooks. */
 public class Order implements Identifiable {
     private Long id;
     private final Long customerId;
@@ -37,9 +38,19 @@ public class Order implements Identifiable {
         return items.stream().mapToInt(OrderItem::getQuantity).sum();
     }
 
-    /** Extra delivery fee required by the order type. Sprint 5 subclasses override this. */
+    /** Hook: extra delivery fee required by the order type. */
     public BigDecimal getAdditionalDeliveryFee() {
         return BigDecimal.ZERO;
+    }
+
+    /** Hook: the order's type. */
+    public OrderType getType() {
+        return OrderType.STANDARD;
+    }
+
+    /** Hook: type-specific validation, called by OrderService before saving. */
+    public void validateTypeRules() {
+        // standard orders have no extra rules
     }
 
     @Override public Long getId() { return id; }
