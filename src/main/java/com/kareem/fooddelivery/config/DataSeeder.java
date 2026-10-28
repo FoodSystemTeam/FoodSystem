@@ -1,9 +1,16 @@
 package com.kareem.fooddelivery.config;
 
+import com.kareem.fooddelivery.model.BicycleDriver;
+import com.kareem.fooddelivery.model.CarDriver;
+import com.kareem.fooddelivery.model.Driver;
+import com.kareem.fooddelivery.model.DriverStatus;
+import com.kareem.fooddelivery.model.ElectricVehicleDriver;
 import com.kareem.fooddelivery.model.MenuItem;
+import com.kareem.fooddelivery.model.MotorcycleDriver;
 import com.kareem.fooddelivery.model.Restaurant;
 import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
+import com.kareem.fooddelivery.repository.DriverRepository;
 import com.kareem.fooddelivery.repository.MenuItemRepository;
 import com.kareem.fooddelivery.repository.RestaurantRepository;
 import com.kareem.fooddelivery.repository.UserRepository;
@@ -27,5 +34,14 @@ public final class DataSeeder {
         menu.save(new MenuItem(grill.getId(), "Falafel Plate", new BigDecimal("8.00"), true));
         menu.save(new MenuItem(grill.getId(), "Kunafa", new BigDecimal("15.00"), false));
         menu.save(new MenuItem(cafe.getId(), "Coffee", new BigDecimal("4.00"), true));
+    }
+
+    public static void seedDrivers(DriverRepository drivers) {
+        drivers.save(new BicycleDriver("Ahmad", 32.2215, 35.2548));
+        drivers.save(new MotorcycleDriver("Layla", 32.2301, 35.2544));
+        Driver busyCar = new CarDriver("Omar", 32.2212, 35.2545);
+        busyCar.setStatus(DriverStatus.BUSY);
+        drivers.save(busyCar);
+        drivers.save(new ElectricVehicleDriver("Sara", 32.2260, 35.2600, 3.0));
     }
 }
