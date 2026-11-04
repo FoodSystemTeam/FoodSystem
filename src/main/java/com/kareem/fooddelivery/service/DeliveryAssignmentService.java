@@ -61,6 +61,11 @@ public class DeliveryAssignmentService {
                 .collect(Collectors.toList());
         Driver chosen = strategy.select(eligible, restaurant, order.getDeliveryAddress())
                 .orElseThrow(() -> new NoDriverAvailableException("No eligible driver is available"));
+        boolean fromEligibleList = eligible.stream()
+                .anyMatch(d -> d.getId() != null && d.getId().equals(chosen.getId()));
+        if (!fromEligibleList || !isEligible(chosen, restaurant, order)) {
+            throw new DriverUnavailableException("Selected driver is not eligible: " + chosen.getName());
+        }
         return assign(order, chosen);
     }
 
