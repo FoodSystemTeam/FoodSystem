@@ -16,7 +16,11 @@ public abstract class InMemoryRepository<T extends Identifiable> implements Repo
     @Override
     public T save(T entity) {
         if (entity.getId() == null) {
-            entity.setId(sequence.incrementAndGet());
+            long next;
+            do {
+                next = sequence.incrementAndGet();
+            } while (store.containsKey(next)); // skip IDs that were assigned manually
+            entity.setId(next);
         }
         store.put(entity.getId(), entity);
         return entity;
