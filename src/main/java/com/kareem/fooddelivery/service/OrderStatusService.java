@@ -1,16 +1,15 @@
 package com.kareem.fooddelivery.service;
 
+import com.kareem.fooddelivery.exception.IllegalOrderStateException;
 import com.kareem.fooddelivery.exception.NotFoundException;
+import com.kareem.fooddelivery.model.DriverStatus;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.notification.NotificationService;
 import com.kareem.fooddelivery.repository.DriverRepository;
 import com.kareem.fooddelivery.repository.OrderRepository;
 
-/**
- * Single place where an order's status changes (US3.3, US3.4).
- * Sprint 4 adds the transition rules inside applyStatus.
- */
+/** US4.1 - the only place an order's status changes: validates, saves, frees driver, notifies. */
 public class OrderStatusService {
     private final OrderRepository orderRepository;
     private final DriverRepository driverRepository;
@@ -30,8 +29,15 @@ public class OrderStatusService {
     }
 
     public Order applyStatus(Order order, OrderStatus newStatus) {
+        OrderStatus current = order.getStatus();
+        if (current.isFinal()) {
+            throw new IllegalOrderStateException("Order is " + current + " and cannot be modified");
+        }
+        if (!current.canTransitionTo(newStatus)) {
+            throw new IllegalOrderStateException("Invalid status transition: " + current + " -> " + newStatus);
+        }
         order.setStatus(newStatus);
-        if (newStatus == OrderStatus.DELIVERED || newStatus == OrderStatus.CANCELLED) {
+        if (newStatus.isFinal()) {
             releaseDriver(order);
         }
         orderRepository.save(order);
@@ -44,7 +50,7 @@ public class OrderStatusService {
             return;
         }
         driverRepository.findById(order.getDriverId()).ifPresent(driver -> {
-            driver.setStatus(com.kareem.fooddelivery.model.DriverStatus.AVAILABLE);
+            driver.setStatus(DriverStatus.AVAILABLE);
             driverRepository.save(driver);
         });
     }

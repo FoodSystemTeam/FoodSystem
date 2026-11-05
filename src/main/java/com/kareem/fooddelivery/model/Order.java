@@ -15,6 +15,7 @@ public class Order implements Identifiable {
     private OrderStatus status;
     private final LocalDateTime createdAt;
     private Long driverId;
+    private Bill bill;
 
     public Order(Long customerId, Long restaurantId, List<OrderItem> items, Address deliveryAddress) {
         this.customerId = customerId;
@@ -25,7 +26,7 @@ public class Order implements Identifiable {
         this.createdAt = LocalDateTime.now();
     }
 
-    /** Items total only. Delivery fee/pricing arrives in Sprint 4. */
+    /** Items total only (no delivery fee). The full price lives in getBill(). */
     public BigDecimal getTotal() {
         return items.stream()
                 .map(OrderItem::getSubtotal)
@@ -34,6 +35,11 @@ public class Order implements Identifiable {
 
     public int getTotalQuantity() {
         return items.stream().mapToInt(OrderItem::getQuantity).sum();
+    }
+
+    /** Extra delivery fee required by the order type. Sprint 5 subclasses override this. */
+    public BigDecimal getAdditionalDeliveryFee() {
+        return BigDecimal.ZERO;
     }
 
     @Override public Long getId() { return id; }
@@ -47,4 +53,6 @@ public class Order implements Identifiable {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public Long getDriverId() { return driverId; }
     public void setDriverId(Long driverId) { this.driverId = driverId; }
+    public Bill getBill() { return bill; }
+    public void setBill(Bill bill) { this.bill = bill; }
 }
