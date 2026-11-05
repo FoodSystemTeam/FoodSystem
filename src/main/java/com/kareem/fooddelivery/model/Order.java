@@ -14,6 +14,7 @@ public class Order implements Identifiable {
     private final Address deliveryAddress;
     private OrderStatus status;
     private final LocalDateTime createdAt;
+    private Long driverId;
 
     public Order(Long customerId, Long restaurantId, List<OrderItem> items, Address deliveryAddress) {
         this.customerId = customerId;
@@ -31,6 +32,10 @@ public class Order implements Identifiable {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    public int getTotalQuantity() {
+        return items.stream().mapToInt(OrderItem::getQuantity).sum();
+    }
+
     @Override public Long getId() { return id; }
     @Override public void setId(Long id) { this.id = id; }
     public Long getCustomerId() { return customerId; }
@@ -40,4 +45,6 @@ public class Order implements Identifiable {
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public Long getDriverId() { return driverId; }
+    public void setDriverId(Long driverId) { this.driverId = driverId; }
 }

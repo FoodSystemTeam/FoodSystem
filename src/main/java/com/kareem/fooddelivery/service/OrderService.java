@@ -11,6 +11,7 @@ import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.model.Restaurant;
 import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
+import com.kareem.fooddelivery.repository.InMemoryDriverRepository;
 import com.kareem.fooddelivery.repository.OrderRepository;
 import com.kareem.fooddelivery.repository.RestaurantRepository;
 import com.kareem.fooddelivery.repository.UserRepository;
@@ -22,13 +23,23 @@ public class OrderService {
     private final RestaurantRepository restaurantRepository;
     private final OrderRepository orderRepository;
     private final OrderValidator validator;
+    private final OrderStatusService statusService;
 
+    /** Sprint 2 constructor, still works: status changes just don't notify anyone. */
     public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
                         OrderRepository orderRepository, OrderValidator validator) {
+        this(userRepository, restaurantRepository, orderRepository, validator,
+                new OrderStatusService(orderRepository, new InMemoryDriverRepository(), (userId, message) -> { }));
+    }
+
+    public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
+                        OrderRepository orderRepository, OrderValidator validator,
+                        OrderStatusService statusService) {
         this.userRepository = userRepository;
         this.restaurantRepository = restaurantRepository;
         this.orderRepository = orderRepository;
         this.validator = validator;
+        this.statusService = statusService;
     }
 
     public Order placeOrder(Long customerId, Long restaurantId,
@@ -57,8 +68,7 @@ public class OrderService {
             throw new IllegalOrderStateException(
                     "Order cannot be cancelled in status " + order.getStatus());
         }
-        order.setStatus(OrderStatus.CANCELLED);
-        return orderRepository.save(order);
+        return statusService.applyStatus(order, OrderStatus.CANCELLED);
     }
 
     public Order getOrder(Long orderId) {

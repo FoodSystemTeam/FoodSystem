@@ -1,9 +1,12 @@
 package com.kareem.fooddelivery.config;
 
+import com.kareem.fooddelivery.model.Driver;
+import com.kareem.fooddelivery.model.DriverStatus;
 import com.kareem.fooddelivery.model.MenuItem;
 import com.kareem.fooddelivery.model.Restaurant;
 import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
+import com.kareem.fooddelivery.repository.DriverRepository;
 import com.kareem.fooddelivery.repository.MenuItemRepository;
 import com.kareem.fooddelivery.repository.RestaurantRepository;
 import com.kareem.fooddelivery.repository.UserRepository;
@@ -27,5 +30,13 @@ public final class DataSeeder {
         menu.save(new MenuItem(grill.getId(), "Falafel Plate", new BigDecimal("8.00"), true));
         menu.save(new MenuItem(grill.getId(), "Kunafa", new BigDecimal("15.00"), false));
         menu.save(new MenuItem(cafe.getId(), "Coffee", new BigDecimal("4.00"), true));
+    }
+
+    public static void seedDrivers(DriverRepository drivers) {
+        drivers.save(new Driver("Ahmad", 32.2215, 35.2548, 10));  // very close, slow
+        drivers.save(new Driver("Layla", 32.2301, 35.2544, 60));  // ~1 km away, fast
+        Driver busy = new Driver("Omar", 32.2212, 35.2545, 40);
+        busy.setStatus(DriverStatus.BUSY);
+        drivers.save(busy);
     }
 }
