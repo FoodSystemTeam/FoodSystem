@@ -61,6 +61,7 @@ public class OrderValidator {
         if (a == null
                 || a.getStreet() == null || a.getStreet().trim().isEmpty()
                 || a.getCity() == null || a.getCity().trim().isEmpty()
+                || !Double.isFinite(a.getLatitude()) || !Double.isFinite(a.getLongitude())
                 || a.getLatitude() < -90 || a.getLatitude() > 90
                 || a.getLongitude() < -180 || a.getLongitude() > 180) {
             throw new DeliveryPolicyException("Invalid delivery address");
