@@ -1,8 +1,12 @@
 package com.kareem.fooddelivery.config;
 
+import com.kareem.fooddelivery.model.BicycleDriver;
+import com.kareem.fooddelivery.model.CarDriver;
 import com.kareem.fooddelivery.model.Driver;
 import com.kareem.fooddelivery.model.DriverStatus;
+import com.kareem.fooddelivery.model.ElectricVehicleDriver;
 import com.kareem.fooddelivery.model.MenuItem;
+import com.kareem.fooddelivery.model.MotorcycleDriver;
 import com.kareem.fooddelivery.model.Restaurant;
 import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
@@ -33,10 +37,11 @@ public final class DataSeeder {
     }
 
     public static void seedDrivers(DriverRepository drivers) {
-        drivers.save(new Driver("Ahmad", 32.2215, 35.2548, 10));  // very close, slow
-        drivers.save(new Driver("Layla", 32.2301, 35.2544, 60));  // ~1 km away, fast
-        Driver busy = new Driver("Omar", 32.2212, 35.2545, 40);
-        busy.setStatus(DriverStatus.BUSY);
-        drivers.save(busy);
+        drivers.save(new BicycleDriver("Ahmad", 32.2215, 35.2548));
+        drivers.save(new MotorcycleDriver("Layla", 32.2301, 35.2544));
+        Driver busyCar = new CarDriver("Omar", 32.2212, 35.2545);
+        busyCar.setStatus(DriverStatus.BUSY);
+        drivers.save(busyCar);
+        drivers.save(new ElectricVehicleDriver("Sara", 32.2260, 35.2600, 3.0));
     }
 }
