@@ -1,154 +1,158 @@
 package com.kareem.fooddelivery.ui;
 
+import com.kareem.fooddelivery.model.User;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-public class HomeView {
+public class HomeView implements AppNavigator {
     private final BorderPane root = new BorderPane();
+    private final VBox content = new VBox(8);
 
     public HomeView() {
         root.getStyleClass().add("main-root");
         root.setLeft(buildSidebar());
+        root.setTop(buildTopBar());
 
-        VBox content = new VBox(32);
-        content.setPadding(new Insets(40, 48, 40, 48));
+        content.getStyleClass().add("dashboard-content");
+        content.setPadding(new Insets(0, 16, 24, 16));
 
-        HBox hero = new HBox(40);
-        hero.setAlignment(Pos.CENTER_LEFT);
-
-        VBox heroText = new VBox(18);
-        HBox.setHgrow(heroText, Priority.ALWAYS);
-        Label eyebrow = new Label(I18n.t("home.eyebrow"));
-        eyebrow.getStyleClass().add("eyebrow");
-        javafx.scene.text.TextFlow headlineFlow = new javafx.scene.text.TextFlow();
-        javafx.scene.text.Text headlinePart = new javafx.scene.text.Text(I18n.t("home.headline") + " ");
-        headlinePart.getStyleClass().add("heading-xl");
-        javafx.scene.text.Text headlineAccent = new javafx.scene.text.Text(I18n.t("home.headlineAccent"));
-        headlineAccent.getStyleClass().add("heading-xl-accent");
-        headlineFlow.getChildren().addAll(headlinePart, headlineAccent);
-        headlineFlow.setMaxWidth(520);
-        Label description = new Label(I18n.t("home.description"));
-        description.getStyleClass().add("muted");
-        description.setWrapText(true);
-        description.setMaxWidth(520);
-        Button signInBtn = new Button(I18n.t("home.signIn"));
-        signInBtn.getStyleClass().add("primary-button");
-        signInBtn.setOnAction(e -> FoodDeliveryApp.showLogin());
-        heroText.getChildren().addAll(eyebrow, headlineFlow, description, signInBtn);
-
-        StackPane heroImage = createImageContainer("/images/hero.jpg", 420, 320);
-        heroImage.getStyleClass().add("hero-image");
-        HBox.setHgrow(heroImage, Priority.SOMETIMES);
-        hero.getChildren().addAll(heroText, heroImage);
-
-        HBox benefits = new HBox(24);
-        benefits.setAlignment(Pos.CENTER_LEFT);
-        benefits.getChildren().addAll(
-                benefitGroup("🍽", I18n.t("home.benefit1"), I18n.t("home.benefit1Text")),
-                benefitGroup("🚚", I18n.t("home.benefit2"), I18n.t("home.benefit2Text")),
-                benefitGroup("🥗", I18n.t("home.benefit3"), I18n.t("home.benefit3Text"))
+        content.getChildren().addAll(
+                buildWelcomeSection(),
+                new RestaurantCatalogPane(this)
         );
-
-        content.getChildren().addAll(hero, benefits);
 
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         root.setCenter(scroll);
-
-        HBox topBar = new HBox();
-        topBar.getStyleClass().add("top-bar");
-        topBar.setPadding(new Insets(16, 24, 16, 24));
-        topBar.setAlignment(Pos.CENTER_RIGHT);
-        Button langBtn = new Button(I18n.t("lang.switch"));
-        langBtn.getStyleClass().add("ghost-button");
-        langBtn.setOnAction(e -> {
-            I18n.setLanguage(I18n.current() == I18n.Language.EN ? I18n.Language.AR : I18n.Language.EN);
-            FoodDeliveryApp.showHome();
-        });
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        topBar.getChildren().addAll(spacer, langBtn);
-        root.setTop(topBar);
     }
 
     private VBox buildSidebar() {
         VBox sidebar = new VBox(8);
         sidebar.getStyleClass().add("sidebar");
         sidebar.setPadding(new Insets(24, 16, 24, 16));
-        sidebar.setMinWidth(160);
+        sidebar.setMinWidth(180);
         sidebar.setPrefWidth(200);
         sidebar.setMaxWidth(260);
+
         sidebar.getChildren().add(SidebarBrand.create());
-        sidebar.getChildren().addAll(
-                navItem("🏠", I18n.t("home.signIn"), true),
-                navItem("🍽", I18n.t("nav.restaurants"), false),
-                navItem("📦", I18n.t("nav.orderStatus"), false)
-        );
+
+        Button homeBtn = createNavButton("🏠", I18n.t("home.eyebrow"), e -> showRestaurants());
+        Button restaurantsBtn = createNavButton("🍽", I18n.t("nav.restaurants"), e -> showRestaurants());
+        Button ordersBtn = createNavButton("📦", I18n.t("nav.myOrders"), e -> showOrders());
+        Button profileBtn = createNavButton("👤", I18n.t("brand.title"), e -> showProfile());
+        Button logoutBtn = createNavButton("🚪", I18n.t("logout"), e -> {
+            AppContext.INSTANCE.clearSession();
+            FoodDeliveryApp.showLogin();
+        });
+
+        sidebar.getChildren().addAll(homeBtn, restaurantsBtn, ordersBtn, profileBtn, logoutBtn);
         return sidebar;
     }
 
-    private Button navItem(String icon, String text, boolean active) {
+    private Button createNavButton(String icon, String text, javafx.event.EventHandler<javafx.event.ActionEvent> event) {
         Button btn = new Button(text);
         btn.setGraphic(new Label(icon));
         btn.getStyleClass().add("nav-button");
-        if (active) btn.getStyleClass().add("nav-button-active");
         btn.setMaxWidth(Double.MAX_VALUE);
-        btn.setDisable(!active);
+        btn.setOnAction(event);
         return btn;
     }
 
-    private HBox benefitGroup(String icon, String title, String text) {
-        HBox group = new HBox(12);
-        group.getStyleClass().add("benefit-item");
-        group.setAlignment(Pos.CENTER_LEFT);
-        Label ic = new Label(icon);
-        ic.setStyle("-fx-font-size: 28px;");
-        VBox textBox = new VBox(2);
-        Label t = new Label(title);
-        t.getStyleClass().add("subheading");
-        t.setStyle("-fx-font-size: 15px;");
-        Label d = new Label(text);
-        d.getStyleClass().add("muted");
-        d.setWrapText(true);
-        d.setMaxWidth(220);
-        textBox.getChildren().addAll(t, d);
-        group.getChildren().addAll(ic, textBox);
-        return group;
+    private HBox buildTopBar() {
+        HBox topBar = new HBox(12);
+        topBar.getStyleClass().add("top-bar");
+        topBar.setPadding(new Insets(14, 24, 14, 24));
+        topBar.setAlignment(Pos.CENTER_LEFT);
+
+        Label title = new Label(I18n.t("app.title"));
+        title.getStyleClass().add("brand-title");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        User user = AppContext.INSTANCE.currentUser;
+        Label userInfo = new Label(user != null ? I18n.t("welcome") + ", " + user.getFullName() : "");
+        userInfo.getStyleClass().add("muted");
+
+        TextField search = new TextField();
+        search.setPromptText(I18n.t("restaurants.search"));
+        search.getStyleClass().add("search-field");
+
+        Button langBtn = new Button(I18n.t("lang.switch"));
+        langBtn.getStyleClass().add("ghost-button");
+        langBtn.setOnAction(e -> {
+            I18n.setLanguage(I18n.current() == I18n.Language.EN ? I18n.Language.AR : I18n.Language.EN);
+            FoodDeliveryApp.showHome();
+        });
+
+        topBar.getChildren().addAll(title, spacer, userInfo, search, langBtn);
+        return topBar;
     }
 
-    private StackPane createImageContainer(String resourcePath, double w, double h) {
-        StackPane pane = new StackPane();
-        pane.setPrefSize(w, h);
-        pane.setMinSize(200, 160);
-        pane.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-        Label fallback = new Label(I18n.t("image.unavailable"));
-        fallback.getStyleClass().add("image-fallback");
-        pane.getChildren().add(fallback);
-        try {
-            Image img = new Image(getClass().getResourceAsStream(resourcePath));
-            if (!img.isError()) {
-                ImageView iv = new ImageView(img);
-                iv.setPreserveRatio(true);
-                iv.setFitWidth(w);
-                iv.setFitHeight(h);
-                pane.getChildren().setAll(iv);
-            }
-        } catch (Exception ignored) { }
-        return pane;
+    private VBox buildWelcomeSection() {
+        Label welcome = new Label(I18n.t("welcome") + ", " + AppContext.INSTANCE.currentUser.getFullName());
+        welcome.getStyleClass().add("welcome-label");
+
+        Label subtitle = new Label(I18n.t("home.description"));
+        subtitle.getStyleClass().add("muted");
+        subtitle.setWrapText(true);
+        subtitle.setMaxWidth(600);
+
+        return new VBox(8, welcome, subtitle);
     }
 
-    public BorderPane getRoot() { return root; }
+    @Override
+    public void showRestaurants() {
+        content.getChildren().setAll(
+                buildWelcomeSection(),
+                new RestaurantCatalogPane(this)
+        );
+    }
+
+    @Override
+    public void showMenu(Long restaurantId) {
+        content.getChildren().setAll(new RestaurantMenuPane(this, restaurantId));
+    }
+
+    @Override
+    public void showCheckout() {
+        content.getChildren().setAll(new CheckoutPane(this));
+    }
+
+    @Override
+    public void showOrderStatus(Long orderId) {
+        content.getChildren().setAll(new OrderStatusPane(this, orderId));
+    }
+
+    @Override
+    public void showOrders() {
+        content.getChildren().setAll(new CustomerOrdersPane(this));
+    }
+
+    @Override
+    public void refreshNavigation() {
+        // No-op for HomeView
+    }
+
+    private void showProfile() {
+        Label label = new Label(I18n.t("brand.title"));
+        label.getStyleClass().add("subheading");
+        label.setPadding(new Insets(20));
+        content.getChildren().setAll(label);
+    }
+
+    public BorderPane getRoot() {
+        return root;
+    }
 }
 
