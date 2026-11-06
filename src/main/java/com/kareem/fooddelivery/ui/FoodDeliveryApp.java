@@ -16,7 +16,7 @@ public class FoodDeliveryApp extends Application {
         stage.setMinHeight(560);
         stage.setWidth(1180);
         stage.setHeight(760);
-        showHome();
+        showLogin();
         stage.show();
     }
 

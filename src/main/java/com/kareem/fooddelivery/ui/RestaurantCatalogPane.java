@@ -22,13 +22,13 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 public class RestaurantCatalogPane extends VBox {
-    private final MainView navigator;
+    private final AppNavigator navigator;
     private List<Restaurant> allRestaurants = new ArrayList<>();
     private final FlowPane flow = new FlowPane();
     private String activeChip = "all";
     private final TextField search = new TextField();
 
-    public RestaurantCatalogPane(MainView navigator) {
+    public RestaurantCatalogPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
         this.navigator = navigator;
         setSpacing(18);
@@ -142,20 +142,20 @@ public class RestaurantCatalogPane extends VBox {
     }
 
     private VBox createCard(Restaurant r) {
-        VBox card = new VBox(10);
-        card.getStyleClass().add("elevated-card");
+        VBox card = new VBox(8);
+        card.getStyleClass().add("restaurant-card");
         card.setPadding(new Insets(0, 0, 16, 0));
         card.setMinWidth(260);
 
         StackPane imageBox = createImageContainer(r.getId(), 320, 170);
-        imageBox.getStyleClass().add("food-placeholder");
+        imageBox.getStyleClass().add("restaurant-image");
+        imageBox.setStyle("-fx-background-radius: 16 16 0 0;");
 
-        VBox body = new VBox(8);
-        body.setPadding(new Insets(16, 16, 0, 16));
+        VBox body = new VBox(6);
+        body.setPadding(new Insets(14, 16, 0, 16));
 
         Label name = new Label(r.getName());
-        name.getStyleClass().add("subheading");
-        name.setWrapText(true);
+        name.getStyleClass().add("restaurant-name");
 
         Label details = new Label(I18n.t("restaurant.radius") + ": " + r.getDeliveryRadiusKm() + " km\n" +
                 I18n.t("restaurant.minOrder") + ": " + r.getMinOrderValue());

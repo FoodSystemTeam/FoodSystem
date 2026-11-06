@@ -21,11 +21,11 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public class CheckoutPane extends VBox {
-    private final MainView navigator;
+    private final AppNavigator navigator;
     private Label statusLabel;
     private Long orderId;
 
-    public CheckoutPane(MainView navigator) {
+    public CheckoutPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
         this.navigator = navigator;
         setSpacing(18);

@@ -20,9 +20,9 @@ import java.util.List;
 
 public class RestaurantMenuPane extends VBox {
     private Label basketInfo;
-    private final MainView navigator;
+    private final AppNavigator navigator;
 
-    public RestaurantMenuPane(MainView navigator, Long restaurantId) {
+    public RestaurantMenuPane(AppNavigator navigator, Long restaurantId) {
         RoleGuard.requireCustomer();
         this.navigator = navigator;
         setSpacing(18);

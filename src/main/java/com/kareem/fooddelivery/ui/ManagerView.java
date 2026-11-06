@@ -39,7 +39,7 @@ public class ManagerView implements AppNavigator {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         User user = AppContext.INSTANCE.currentUser;
-        Label userInfo = new Label(user != null ? user.getFullName() + " · " + user.getRole() : "");
+        Label userInfo = new Label(user != null ? I18n.t("welcome") + ", " + user.getFullName() : "");
         userInfo.getStyleClass().add("muted");
 
         Button langBtn = new Button(I18n.t("lang.switch"));

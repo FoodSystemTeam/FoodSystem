@@ -2,6 +2,7 @@ package com.kareem.fooddelivery.ui;
 
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.SVGPath;
+import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 
 public final class SidebarBrand {
@@ -23,6 +24,7 @@ public final class SidebarBrand {
 
         VBox box = new VBox(4, cloche, line1, line2, tag);
         box.getStyleClass().add("sidebar-brand");
+        box.setPadding(new Insets(4, 0, 12, 0));
         return box;
     }
 }
