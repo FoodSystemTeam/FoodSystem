@@ -386,6 +386,25 @@
     -fx-alignment: CENTER;
 }
 
+.cart-remove {
+    -fx-text-fill: #B3402A;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 6 10 6 10;
+    -fx-cursor: hand;
+    -fx-min-height: 34px;
+}
+.cart-remove:hover {
+    -fx-background-color: rgba(179, 64, 42, 0.10);
+    -fx-text-fill: #9C3522;
+}
+.cart-remove:pressed {
+    -fx-background-color: rgba(179, 64, 42, 0.20);
+}
+
 /* === Login screen: Figma-aligned (nodes 2006:72343–72370) === */
 
 .auth-form-card {
@@ -609,4 +628,82 @@
     -fx-text-fill: #728078;
     -fx-font-family: "Inter";
     -fx-line-spacing: 4;
+}
+
+/* === Landing page (public home) ===\
+   Hero section with food photography, branding, and sign-in entry === */
+.landing-root {
+    -fx-background-color: #f5f4ef;
+}
+
+.landing-top-bar {
+    -fx-background-color: transparent;
+}
+
+.landing-hero {
+    -fx-background-color: #f5f4ef;
+}
+
+.landing-overlay {
+    -fx-background-color: rgba(23, 99, 77, 0.85);
+    -fx-background-radius: 0;
+}
+
+.landing-logo {
+    -fx-fill: #ffffff;
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-font-family: "Inter";
+}
+
+.landing-headline {
+    -fx-fill: #ffffff;
+    -fx-font-size: 40px;
+    -fx-font-weight: bold;
+    -fx-font-family: "Inter";
+}
+
+.landing-tagline {
+    -fx-fill: rgba(255, 255, 255, 0.95);
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-font-family: "Inter";
+}
+
+.landing-description {
+    -fx-fill: rgba(255, 255, 255, 0.90);
+    -fx-font-size: 16px;
+    -fx-font-family: "Inter";
+    -fx-line-spacing: 4;
+}
+
+/* Landing CTA buttons */
+.button.landing-cta-primary {
+    -fx-background-color: #17634d;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-background-radius: 12;
+    -fx-padding: 12 18 12 18;
+    -fx-cursor: hand;
+    -fx-min-height: 44px;
+}
+.button.landing-cta-primary:hover {
+    -fx-background-color: #1b4332;
+}
+.button.landing-cta-secondary {
+    -fx-background-color: white;
+    -fx-text-fill: #17634d;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-background-radius: 12;
+    -fx-border-color: #17634d;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 12 18 12 18;
+    -fx-cursor: hand;
+    -fx-min-height: 44px;
+}
+.button.landing-cta-secondary:hover {
+    -fx-background-color: #e8f5e9;
 }
