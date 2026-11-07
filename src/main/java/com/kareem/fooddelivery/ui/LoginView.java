@@ -24,8 +24,15 @@ public class LoginView {
     private final BorderPane root = new BorderPane();
     private String workspace = "customer";
     private Button signInBtnRef;
+    private final String initialWorkspace; // null => generic sign-in with role selector
 
-    public LoginView() {
+    public LoginView() { this(null); }
+
+    public LoginView(String initialWorkspace) {
+        this.initialWorkspace = initialWorkspace;
+        if (initialWorkspace != null) {
+            this.workspace = initialWorkspace;
+        }
         root.getStyleClass().add("auth-split");
 
         // === Top area: language switch (preserved localization behavior) ===

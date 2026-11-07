@@ -52,7 +52,7 @@ public class HomeView implements AppNavigator {
         Button profileBtn = createNavButton("👤", I18n.t("brand.title"), e -> showProfile());
         Button logoutBtn = createNavButton("🚪", I18n.t("logout"), e -> {
             AppContext.INSTANCE.clearSession();
-            FoodDeliveryApp.showLogin();
+            FoodDeliveryApp.showLanding();
         });
 
         sidebar.getChildren().addAll(homeBtn, restaurantsBtn, ordersBtn, profileBtn, logoutBtn);

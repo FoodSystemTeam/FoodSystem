@@ -24,6 +24,8 @@ public class CheckoutPane extends VBox {
     private final AppNavigator navigator;
     private Label statusLabel;
     private Long orderId;
+    private VBox summaryCard;
+    private Label totalValue;
 
     public CheckoutPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
@@ -35,50 +37,13 @@ public class CheckoutPane extends VBox {
         heading.getStyleClass().add("heading");
         getChildren().add(heading);
 
-        // Order summary
-        VBox summaryCard = new VBox(8);
+        // Order summary (rebuilt whenever the cart changes so the UI always
+        // reflects the shared basket in AppContext).
+        summaryCard = new VBox(8);
         summaryCard.getStyleClass().add("elevated-card");
         summaryCard.setPadding(new Insets(18));
-        Label summaryTitle = new Label(I18n.t("checkout.summary"));
-        summaryTitle.getStyleClass().add("subheading");
-        summaryCard.getChildren().add(summaryTitle);
-
-        BigDecimal subtotal = BigDecimal.ZERO;
-        int totalQty = 0;
-        if (AppContext.INSTANCE.basket.isEmpty()) {
-            Label empty = new Label(I18n.t("basket.empty"));
-            empty.getStyleClass().add("muted");
-            summaryCard.getChildren().add(empty);
-        } else {
-            for (OrderItemRequest req : AppContext.INSTANCE.basket) {
-                MenuItem mi = AppContext.INSTANCE.menu.findById(req.getMenuItemId()).orElse(null);
-                String name = mi != null ? mi.getName() : ("#" + req.getMenuItemId());
-                BigDecimal unit = mi != null ? mi.getPrice() : BigDecimal.ZERO;
-                BigDecimal line = unit.multiply(BigDecimal.valueOf(req.getQuantity()));
-                subtotal = subtotal.add(line);
-                totalQty += req.getQuantity();
-
-                HBox lineRow = new HBox(8);
-                Label lineName = new Label(name + " × " + req.getQuantity());
-                lineName.getStyleClass().add("muted");
-                Region sp = new Region();
-                HBox.setHgrow(sp, Priority.ALWAYS);
-                Label linePrice = new Label(line.toPlainString());
-                linePrice.getStyleClass().add("muted");
-                lineRow.getChildren().addAll(lineName, sp, linePrice);
-                summaryCard.getChildren().add(lineRow);
-            }
-            HBox totalRow = new HBox(8);
-            Label totalLabel = new Label(I18n.t("bill.items"));
-            totalLabel.getStyleClass().add("subheading");
-            Region sp = new Region();
-            HBox.setHgrow(sp, Priority.ALWAYS);
-            Label totalValue = new Label(subtotal.toPlainString() + "  (" + totalQty + ")");
-            totalValue.getStyleClass().add("subheading");
-            totalRow.getChildren().addAll(totalLabel, sp, totalValue);
-            summaryCard.getChildren().add(totalRow);
-        }
         getChildren().add(summaryCard);
+        rebuildSummary();
 
         // Address form
         Label addrHeading = new Label(I18n.t("checkout.address"));
@@ -267,5 +232,104 @@ public class CheckoutPane extends VBox {
         statusBtn.setOnAction(e -> navigator.showOrderStatus(oid));
 
         getChildren().addAll(payBtn, payStatus, statusBtn);
+    }
+
+    /**
+     * Rebuild the cart summary from the shared basket in {@link AppContext#basket}.
+     * The basket is the single source of truth; this view never keeps a separate copy.
+     * Each cart item shows its current quantity, + / - controls, a Remove action, and
+     * its line subtotal. The cart total is recalculated after every change.
+     */
+    private void rebuildSummary() {
+        summaryCard.getChildren().clear();
+
+        Label summaryTitle = new Label(I18n.t("checkout.summary"));
+        summaryTitle.getStyleClass().add("subheading");
+        summaryCard.getChildren().add(summaryTitle);
+
+        List<OrderItemRequest> basket = AppContext.INSTANCE.basket;
+        if (basket.isEmpty()) {
+            Label empty = new Label(I18n.t("basket.empty"));
+            empty.getStyleClass().add("muted");
+            empty.setWrapText(true);
+            summaryCard.getChildren().add(empty);
+
+            HBox totalRow = new HBox(8);
+            Label totalLabel = new Label(I18n.t("bill.items"));
+            totalLabel.getStyleClass().add("subheading");
+            Region sp = new Region();
+            HBox.setHgrow(sp, Priority.ALWAYS);
+            totalValue = new Label("0.00  (0)");
+            totalValue.getStyleClass().add("subheading");
+            totalRow.getChildren().addAll(totalLabel, sp, totalValue);
+            summaryCard.getChildren().add(totalRow);
+            return;
+        }
+
+        BigDecimal subtotal = BigDecimal.ZERO;
+        int totalQty = 0;
+
+        for (int i = 0; i < basket.size(); i++) {
+            OrderItemRequest req = basket.get(i);
+            MenuItem mi = AppContext.INSTANCE.menu.findById(req.getMenuItemId()).orElse(null);
+            String name = mi != null ? mi.getName() : ("#" + req.getMenuItemId());
+            BigDecimal unit = mi != null ? mi.getPrice() : BigDecimal.ZERO;
+            BigDecimal line = unit.multiply(BigDecimal.valueOf(req.getQuantity()));
+            subtotal = subtotal.add(line);
+            totalQty += req.getQuantity();
+
+            QuantitySelector qty = new QuantitySelector(1, 20, req.getQuantity());
+            qty.setMinWidth(110);
+
+            Button removeBtn = new Button(I18n.t("cart.remove"));
+            removeBtn.getStyleClass().addAll("secondary-button", "cart-remove");
+            removeBtn.setMinWidth(70);
+
+            Label lineName = new Label(name + "  ×  " + req.getQuantity());
+            lineName.getStyleClass().add("muted");
+            lineName.setWrapText(true);
+
+            Label unitPrice = new Label(unit.toPlainString());
+            unitPrice.getStyleClass().add("muted");
+
+            Label lineTotal = new Label(line.toPlainString());
+            lineTotal.getStyleClass().add("subheading");
+
+            int index = i;
+            OrderItemRequest original = req;
+            qty.valueProperty().addListener((obs, old, nv) -> {
+                int q = nv.intValue();
+                OrderItemRequest current = basket.get(index);
+                if (q == current.getQuantity()) {
+                    return;
+                }
+                // Quantity cannot drop below 1 (QuantitySelector enforces min); remove
+                // the item explicitly via the Remove button when it reaches zero.
+                basket.set(index, new OrderItemRequest(original.getMenuItemId(), q));
+                rebuildSummary();
+            });
+
+            removeBtn.setOnAction(e -> {
+                basket.remove(index);
+                rebuildSummary();
+            });
+
+            HBox lineRow = new HBox(10);
+            lineRow.setAlignment(Pos.CENTER_LEFT);
+            Region sp = new Region();
+            HBox.setHgrow(sp, Priority.ALWAYS);
+            lineRow.getChildren().addAll(qty, lineName, removeBtn, sp, unitPrice, lineTotal);
+            summaryCard.getChildren().add(lineRow);
+        }
+
+        HBox totalRow = new HBox(8);
+        Label totalLabel = new Label(I18n.t("bill.items"));
+        totalLabel.getStyleClass().add("subheading");
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        totalValue = new Label(subtotal.toPlainString() + "  (" + totalQty + ")");
+        totalValue.getStyleClass().add("subheading");
+        totalRow.getChildren().addAll(totalLabel, sp, totalValue);
+        summaryCard.getChildren().add(totalRow);
     }
 }

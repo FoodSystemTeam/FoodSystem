@@ -55,7 +55,7 @@ public class MainView implements AppNavigator {
         logoutBtn.getStyleClass().add("ghost-button");
         logoutBtn.setOnAction(e -> {
             AppContext.INSTANCE.clearSession();
-            FoodDeliveryApp.showLogin();
+            FoodDeliveryApp.showLanding();
         });
 
         topBar.getChildren().addAll(title, spacer, userInfo, langBtn, logoutBtn);

@@ -16,12 +16,12 @@ public class FoodDeliveryApp extends Application {
         stage.setMinHeight(560);
         stage.setWidth(1180);
         stage.setHeight(760);
-        showLogin();
+        showLanding();
         stage.show();
     }
 
-    public static void showHome() {
-        HomeView view = new HomeView();
+    public static void showLanding() {
+        LandingView view = new LandingView();
         Scene scene = new Scene(view.getRoot());
         scene.getStylesheets().add(FoodDeliveryApp.class.getResource("/ui/styles.css").toExternalForm());
         applyDirection(scene);
@@ -29,8 +29,29 @@ public class FoodDeliveryApp extends Application {
         primaryStage.setTitle(I18n.t("app.title"));
     }
 
+    public static void showHome() {
+        User user = AppContext.INSTANCE.currentUser;
+        if (user == null) {
+            // No authenticated session: the unauthenticated entry screen is Landing.
+            // Never open an authenticated dashboard (HomeView) without a logged-in user.
+            showLanding();
+            return;
+        }
+        // Authenticated session: preserve the post-login navigation flow,
+        // routing each role to its own dashboard exactly as showMain() does.
+        if (user.getRole() == Role.MANAGER) {
+            showManager();
+        } else {
+            showCustomer();
+        }
+    }
+
     public static void showLogin() {
-        LoginView view = new LoginView();
+        showLogin(null);
+    }
+
+    public static void showLogin(String initialWorkspace) {
+        LoginView view = new LoginView(initialWorkspace);
         Scene scene = new Scene(view.getRoot());
         scene.getStylesheets().add(FoodDeliveryApp.class.getResource("/ui/styles.css").toExternalForm());
         applyDirection(scene);
