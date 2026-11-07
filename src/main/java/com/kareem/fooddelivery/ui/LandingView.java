@@ -55,8 +55,7 @@ public class LandingView {
         heroContent.setMaxWidth(800);
         VBox.setVgrow(heroContent, Priority.ALWAYS);
 
-        Text logo = new Text(I18n.t("landing.logo"));
-        logo.getStyleClass().add("landing-logo");
+        
 
         Text headline = new Text(I18n.t("landing.headline"));
         headline.getStyleClass().add("landing-headline");
@@ -87,7 +86,7 @@ public class LandingView {
         buttonBox.setAlignment(Pos.CENTER);
         buttonBox.setPadding(new Insets(12, 0, 0, 0));
 
-        heroContent.getChildren().addAll(logo, headline, tagline, description, buttonBox);
+        heroContent.getChildren().addAll(headline, tagline, description, buttonBox);
 
         StackPane hero = new StackPane();
         hero.getChildren().addAll(heroBackground, heroContent);
@@ -105,12 +104,6 @@ public class LandingView {
         restaurantGrid.setPadding(new Insets(24, 40, 24, 40));
         restaurantGrid.setMaxWidth(1200);
         VBox.setVgrow(restaurantGrid, Priority.ALWAYS);
-
-        Label noRestaurants = new Label(I18n.t("empty.restaurants"));
-        noRestaurants.getStyleClass().add("empty-state");
-        noRestaurants.setAlignment(Pos.CENTER);
-        noRestaurants.setPadding(new Insets(80, 0, 80, 0));
-        restaurantGrid.getChildren().add(noRestaurants);
 
         root.setBottom(restaurantGrid);
 
