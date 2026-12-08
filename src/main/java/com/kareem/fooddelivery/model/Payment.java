@@ -2,6 +2,8 @@ package com.kareem.fooddelivery.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.kareem.fooddelivery.util.SystemTimeProvider;
+import com.kareem.fooddelivery.util.TimeProvider;
 
 public class Payment implements Identifiable {
     private Long id;
@@ -9,13 +11,19 @@ public class Payment implements Identifiable {
     private final PaymentMethod method;
     private final BigDecimal amount;
     private final PaymentStatus status;
-    private final LocalDateTime createdAt = LocalDateTime.now();
+    private final LocalDateTime createdAt;
 
     public Payment(Long orderId, PaymentMethod method, BigDecimal amount, PaymentStatus status) {
+        this(orderId, method, amount, status, new SystemTimeProvider());
+    }
+
+    public Payment(Long orderId, PaymentMethod method, BigDecimal amount, PaymentStatus status,
+                   TimeProvider timeProvider) {
         this.orderId = orderId;
         this.method = method;
         this.amount = amount;
         this.status = status;
+        this.createdAt = java.util.Objects.requireNonNull(timeProvider, "timeProvider").now();
     }
 
     @Override public Long getId() { return id; }

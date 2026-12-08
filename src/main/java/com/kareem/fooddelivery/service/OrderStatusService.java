@@ -6,6 +6,10 @@ import com.kareem.fooddelivery.model.DriverStatus;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.notification.NotificationService;
+import com.kareem.fooddelivery.notification.CustomerNotificationObserver;
+import com.kareem.fooddelivery.notification.OrderEvent;
+import com.kareem.fooddelivery.notification.OrderEventPublisher;
+import com.kareem.fooddelivery.notification.OrderEventType;
 import com.kareem.fooddelivery.repository.DriverRepository;
 import com.kareem.fooddelivery.repository.OrderRepository;
 
@@ -13,18 +17,29 @@ import com.kareem.fooddelivery.repository.OrderRepository;
 public class OrderStatusService {
     private final OrderRepository orderRepository;
     private final DriverRepository driverRepository;
-    private final NotificationService notificationService;
+    private final OrderEventPublisher eventPublisher;
 
     public OrderStatusService(OrderRepository orderRepository, DriverRepository driverRepository,
                               NotificationService notificationService) {
+        this(orderRepository, driverRepository, customerPublisher(notificationService));
+    }
+
+    public OrderStatusService(OrderRepository orderRepository, DriverRepository driverRepository,
+                              OrderEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.driverRepository = driverRepository;
-        this.notificationService = notificationService;
+        this.eventPublisher = java.util.Objects.requireNonNull(eventPublisher, "eventPublisher");
+    }
+
+    private static OrderEventPublisher customerPublisher(NotificationService notifications) {
+        OrderEventPublisher publisher = new OrderEventPublisher();
+        publisher.subscribe(new CustomerNotificationObserver(notifications));
+        return publisher;
     }
 
     public Order updateStatus(Long orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new NotFoundException("Order not found: " + orderId));
+                .orElseThrow(() -> new NotFoundException(ServiceMessages.ORDER_NOT_FOUND + orderId));
         return applyStatus(order, newStatus);
     }
 
@@ -41,7 +56,8 @@ public class OrderStatusService {
             releaseDriver(order);
         }
         orderRepository.save(order);
-        notificationService.send(order.getCustomerId(), messageFor(order, newStatus));
+        eventPublisher.notifyObservers(new OrderEvent(order, OrderEventType.STATUS_CHANGED,
+                current, newStatus, null, null));
         return order;
     }
 
@@ -55,12 +71,4 @@ public class OrderStatusService {
         });
     }
 
-    private String messageFor(Order order, OrderStatus status) {
-        String ref = "Order #" + order.getId();
-        switch (status) {
-            case OUT_FOR_DELIVERY: return ref + " is out for delivery";
-            case DELIVERED:        return ref + " has been delivered";
-            default:               return ref + " status changed to " + status;
-        }
-    }
 }

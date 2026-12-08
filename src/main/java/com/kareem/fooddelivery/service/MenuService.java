@@ -19,7 +19,7 @@ public class MenuService {
 
     public List<MenuItem> getAvailableMenu(Long restaurantId) {
         restaurantRepository.findById(restaurantId)
-                .orElseThrow(() -> new NotFoundException("Restaurant not found: " + restaurantId));
+                .orElseThrow(() -> new NotFoundException(ServiceMessages.RESTAURANT_NOT_FOUND + restaurantId));
         return menuItemRepository.findByRestaurantId(restaurantId).stream()
                 .filter(MenuItem::isAvailable)
                 .collect(Collectors.toList());

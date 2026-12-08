@@ -10,15 +10,22 @@ public class Restaurant implements Identifiable {
     private final double longitude;
     private final double deliveryRadiusKm;
     private final BigDecimal minOrderValue;
+    private final Long managerId;
 
     public Restaurant(String name, boolean open, double latitude, double longitude,
                       double deliveryRadiusKm, BigDecimal minOrderValue) {
+        this(name, open, latitude, longitude, deliveryRadiusKm, minOrderValue, null);
+    }
+
+    public Restaurant(String name, boolean open, double latitude, double longitude,
+                      double deliveryRadiusKm, BigDecimal minOrderValue, Long managerId) {
         this.name = name;
         this.open = open;
         this.latitude = latitude;
         this.longitude = longitude;
         this.deliveryRadiusKm = deliveryRadiusKm;
         this.minOrderValue = minOrderValue;
+        this.managerId = managerId;
     }
 
     @Override public Long getId() { return id; }
@@ -30,4 +37,5 @@ public class Restaurant implements Identifiable {
     public double getLongitude() { return longitude; }
     public double getDeliveryRadiusKm() { return deliveryRadiusKm; }
     public BigDecimal getMinOrderValue() { return minOrderValue; }
+    public Long getManagerId() { return managerId; }
 }

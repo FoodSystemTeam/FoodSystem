@@ -22,6 +22,6 @@ public class RestaurantService {
 
     public Restaurant getById(Long id) {
         return restaurantRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Restaurant not found: " + id));
+                .orElseThrow(() -> new NotFoundException(ServiceMessages.RESTAURANT_NOT_FOUND + id));
     }
 }

@@ -8,7 +8,7 @@ public class InMemoryMenuItemRepository extends InMemoryRepository<MenuItem>
         implements MenuItemRepository {
     @Override
     public List<MenuItem> findByRestaurantId(Long restaurantId) {
-        return store.values().stream()
+        return findAll().stream()
                 .filter(m -> m.getRestaurantId().equals(restaurantId))
                 .collect(Collectors.toList());
     }

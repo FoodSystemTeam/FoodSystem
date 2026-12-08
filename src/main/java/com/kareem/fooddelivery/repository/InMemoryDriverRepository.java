@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 public class InMemoryDriverRepository extends InMemoryRepository<Driver> implements DriverRepository {
     @Override
     public List<Driver> findAvailable() {
-        return store.values().stream()
+        return findAll().stream()
                 .filter(Driver::isAvailable)
                 .collect(Collectors.toList());
     }
