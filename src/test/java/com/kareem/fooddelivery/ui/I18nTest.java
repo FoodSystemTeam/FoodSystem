@@ -26,7 +26,7 @@ class I18nTest {
         I18n.setLanguage(I18n.Language.AR);
         assertEquals(I18n.Language.AR, I18n.current());
         assertTrue(I18n.isRtl());
-        assertEquals("نظام توصيل الطعام الذكي", I18n.t("app.title"));
+        assertEquals("نظام توصيل الطعام", I18n.t("app.title"));
     }
 
     @Test

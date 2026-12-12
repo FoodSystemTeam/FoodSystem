@@ -27,7 +27,7 @@ public class LandingView {
         HBox navHeader = new HBox();
         navHeader.getStyleClass().add("landing-nav-header");
         navHeader.setPadding(new Insets(16, 24, 16, 24));
-        navHeader.setAlignment(Pos.CENTER_LEFT);
+        navHeader.setAlignment(I18n.isRtl() ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
 
         Text appName = new Text(I18n.t("app.title"));
         appName.getStyleClass().add("landing-nav-title");
@@ -52,34 +52,34 @@ public class LandingView {
         heroContent.getStyleClass().add("landing-hero-content");
         heroContent.setAlignment(Pos.CENTER);
         heroContent.setPadding(new Insets(40, 40, 60, 40));
-        heroContent.setMaxWidth(800);
+        heroContent.maxWidthProperty().bind(root.widthProperty().multiply(0.9));
         VBox.setVgrow(heroContent, Priority.ALWAYS);
 
         
 
         Text headline = new Text(I18n.t("landing.headline"));
         headline.getStyleClass().add("landing-headline");
-        headline.setWrappingWidth(600);
+        headline.setWrappingWidth(500);
         headline.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
 
         Text tagline = new Text(I18n.t("landing.tagline"));
         tagline.getStyleClass().add("landing-tagline");
-        tagline.setWrappingWidth(600);
+        tagline.setWrappingWidth(500);
         tagline.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
 
         Text description = new Text(I18n.t("landing.description"));
         description.getStyleClass().add("landing-description");
-        description.setWrappingWidth(550);
+        description.setWrappingWidth(450);
         description.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
 
         Button signInBtn = new Button(I18n.t("landing.signin"));
         signInBtn.getStyleClass().add("primary-button");
-        signInBtn.setMaxWidth(280);
+        signInBtn.maxWidthProperty().bind(heroContent.widthProperty().multiply(0.4));
         signInBtn.setOnAction(e -> FoodDeliveryApp.showLogin());
 
         Button getStartedBtn = new Button(I18n.t("landing.getstarted"));
         getStartedBtn.getStyleClass().add("secondary-button");
-        getStartedBtn.setMaxWidth(280);
+        getStartedBtn.maxWidthProperty().bind(heroContent.widthProperty().multiply(0.4));
         getStartedBtn.setOnAction(e -> FoodDeliveryApp.showLogin("customer"));
 
         HBox buttonBox = new HBox(24, signInBtn, getStartedBtn);

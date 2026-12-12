@@ -39,7 +39,7 @@ public class LoginView {
         HBox topBar = new HBox();
         topBar.getStyleClass().add("top-bar");
         topBar.setPadding(new Insets(12, 24, 12, 24));
-        topBar.setAlignment(Pos.CENTER_RIGHT);
+        topBar.setAlignment(I18n.isRtl() ? Pos.CENTER_LEFT : Pos.CENTER_RIGHT);
         Button langBtn = new Button(I18n.t("lang.switch"));
         langBtn.getStyleClass().add("ghost-button");
         langBtn.setOnAction(e -> {
@@ -81,11 +81,11 @@ public class LoginView {
         panel.prefWidthProperty().bind(root.widthProperty().multiply(0.40));
 
         // Logo (product name: Smart Food Delivery - never "Saffron")
-        Label logo = new Label("Smart Food Delivery");
+        Label logo = new Label(I18n.t("brand.title"));
         logo.getStyleClass().add("brand-logo");
 
-        // Marketing headline
-        Label headline = new Label(I18n.t("brand.line1") + " " + I18n.t("brand.line2"));
+        // Brand headline
+        Label headline = new Label(I18n.t("brand.title"));
         headline.getStyleClass().add("brand-headline");
 
         // Supporting description
