@@ -1,0 +1,11 @@
+Images sourced from Wikimedia Commons (https://commons.wikimedia.org) and used under their respective Creative Commons licenses.
+
+- hero.jpg <- Shawarma-sandwich-01.jpg
+- restaurant-1.jpg <- Vegan_Falafel_Plate_at_Nuba_in_Vancouver_(3817524657).jpg
+- restaurant-2.jpg <- Cup_of_Costa_Coffee.jpg
+- menu-1.jpg <- Shawarma-sandwich-01.jpg
+- menu-2.jpg <- Bowl_of_falafel.jpg
+- menu-3.jpg <- Qwaider_al_nabulsi_kunafa_al_nama_(11389641075).jpg
+- menu-4.jpg <- Cup_of_Costa_Coffee.jpg
+
+See each file's Commons page for author and license details.
