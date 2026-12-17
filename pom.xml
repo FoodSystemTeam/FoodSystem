@@ -13,6 +13,10 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javafx.version>21.0.4</javafx.version>
     <javafx.maven.plugin.version>0.0.8</javafx.maven.plugin.version>
+             
+    <sonar.organization>foodsystemteam</sonar.organization>
+    <sonar.projectKey>FoodSystemTeam_FoodSystem</sonar.projectKey>
+    <sonar.host.url>https://sonarcloud.io</sonar.host.url>
   </properties>
 
   <dependencies>
