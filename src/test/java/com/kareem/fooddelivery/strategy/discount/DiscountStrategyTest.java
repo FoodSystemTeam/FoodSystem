@@ -97,11 +97,11 @@ class DiscountStrategyTest {
     }
 
     @Test
-    void percentageDiscountDoesNotClampNegativeSubtotalAndCanReturnNegativeDiscount() {
+    void percentageDiscountClampsNegativeSubtotalToZeroDiscount() {
         DiscountStrategy strategy =
                 new PercentageDiscountStrategy(new BigDecimal("50"));
 
-        assertEquals(new BigDecimal("-5.00"),
+        assertEquals(new BigDecimal("0.00"),
                 strategy.calculateDiscount(new BigDecimal("-10.00")));
     }
 
