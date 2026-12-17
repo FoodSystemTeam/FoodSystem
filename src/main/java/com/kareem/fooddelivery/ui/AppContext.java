@@ -1,5 +1,7 @@
 package com.kareem.fooddelivery.ui;
 
+import com.kareem.fooddelivery.notification.OrderEventPublisher;
+import com.kareem.fooddelivery.util.SystemTimeProvider;
 import com.kareem.fooddelivery.config.DataSeeder;
 import com.kareem.fooddelivery.dto.OrderItemRequest;
 import com.kareem.fooddelivery.model.Address;
@@ -81,10 +83,11 @@ public final class AppContext {
         restaurantService = new RestaurantService(restaurants);
         menuService = new MenuService(menu, restaurants);
         orderValidator = new OrderValidator(menu);
-        statusService = new OrderStatusService(orders, drivers, notifier);
-        orderService = new OrderService(users, restaurants, orders, orderValidator, statusService);
+        OrderEventPublisher eventPublisher = new OrderEventPublisher(notifier, restaurants);
+        statusService = new OrderStatusService(orders, drivers, eventPublisher);
+        orderService = new OrderService(users, restaurants, orders, orderValidator, statusService, eventPublisher, new SystemTimeProvider());
         billing = new BillingService(orders, restaurants, new DeliveryFeeCalculator());
-        assignment = new DeliveryAssignmentService(orders, restaurants, drivers, notifier);
+        assignment = new DeliveryAssignmentService(orders, restaurants, drivers, eventPublisher);
         paymentService = new PaymentService(orders, payments);
     }
 }
