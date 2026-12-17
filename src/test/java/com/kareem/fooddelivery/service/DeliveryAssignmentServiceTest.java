@@ -1,6 +1,7 @@
 package com.kareem.fooddelivery.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -287,16 +288,15 @@ class DeliveryAssignmentServiceTest {
     }
 
     @Test
-    void notificationFailureOccursAfterDriverAndOrderAreSaved() {
+    void notificationFailureDoesNotAbortDriverAssignment() {
         stubOrderAndRestaurant();
         when(driverRepository.findById(DRIVER_ID)).thenReturn(Optional.of(eligibleDriver));
         doThrow(new IllegalStateException("notification unavailable"))
                 .when(notificationService).send(CUSTOMER_ID, "Driver Eligible has been assigned to order #11");
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class,
-                () -> service.assignDriver(ORDER_ID, DRIVER_ID));
+        Order result = assertDoesNotThrow(() -> service.assignDriver(ORDER_ID, DRIVER_ID));
 
-        assertEquals("notification unavailable", exception.getMessage());
+        assertSame(order, result);
         assertEquals(DriverStatus.BUSY, eligibleDriver.getStatus());
         assertEquals(DRIVER_ID, order.getDriverId());
         verify(driverRepository).save(eligibleDriver);
