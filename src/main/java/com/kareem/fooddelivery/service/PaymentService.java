@@ -2,6 +2,7 @@ package com.kareem.fooddelivery.service;
 
 import com.kareem.fooddelivery.exception.InvalidPaymentException;
 import com.kareem.fooddelivery.exception.NotFoundException;
+import com.kareem.fooddelivery.model.Bill;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.model.Payment;
@@ -49,14 +50,18 @@ public class PaymentService {
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new InvalidPaymentException("Cannot pay for a cancelled order");
         }
-        if (order.getBill() == null) {
+        Bill bill = order.getBill();
+        if (bill == null) {
             throw new InvalidPaymentException("Order has no bill yet");
+        }
+        BigDecimal due = bill.getFinalTotal();
+        if (due == null || due.signum() < 0) {
+            throw new InvalidPaymentException("Bill amount due must be nonnegative");
         }
         if (isPaid(orderId)) {
             throw new InvalidPaymentException("Order is already paid");
         }
 
-        BigDecimal due = order.getBill().getFinalTotal();
         PaymentStatus result = processor.process(PaymentMethod.CASH, due, amountTendered);
         if (result != PaymentStatus.PAID) {
             BigDecimal recorded = amountTendered == null ? BigDecimal.ZERO : amountTendered;

@@ -11,7 +11,8 @@ public class CashPaymentProcessor implements PaymentProcessor {
         if (method != PaymentMethod.CASH) {
             throw new IllegalArgumentException("Cash processor only supports CASH");
         }
-        if (amountDue == null || amountTendered == null || amountTendered.signum() < 0
+        if (amountDue == null || amountDue.signum() < 0
+                || amountTendered == null || amountTendered.signum() < 0
                 || (amountDue.signum() > 0 && amountTendered.signum() == 0)
                 || amountTendered.compareTo(amountDue) < 0) {
             return PaymentStatus.FAILED;

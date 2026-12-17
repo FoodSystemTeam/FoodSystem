@@ -1,6 +1,7 @@
 package com.kareem.fooddelivery.model;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 
 /** Immutable price breakdown: items + delivery fee - discount = final total. */
 public class Bill {
@@ -12,6 +13,10 @@ public class Bill {
 
     public Bill(BigDecimal itemsTotal, BigDecimal deliveryFee, BigDecimal discount,
                 BigDecimal finalTotal, String pricingStrategy) {
+        Objects.requireNonNull(finalTotal, "finalTotal");
+        if (finalTotal.signum() < 0) {
+            throw new IllegalArgumentException("Final total cannot be negative");
+        }
         this.itemsTotal = itemsTotal;
         this.deliveryFee = deliveryFee;
         this.discount = discount;

@@ -17,6 +17,7 @@ public class PercentageDiscountStrategy implements DiscountStrategy {
 
     @Override
     public BigDecimal calculateDiscount(BigDecimal itemsSubtotal) {
-        return Money.round(itemsSubtotal.multiply(percent).divide(new BigDecimal("100")));
+        BigDecimal nonnegativeSubtotal = itemsSubtotal.max(BigDecimal.ZERO);
+        return Money.round(nonnegativeSubtotal.multiply(percent).divide(new BigDecimal("100")));
     }
 }

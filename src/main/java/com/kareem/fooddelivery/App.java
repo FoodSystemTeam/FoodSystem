@@ -8,6 +8,7 @@ import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderType;
 import com.kareem.fooddelivery.notification.ConsoleNotificationService;
 import com.kareem.fooddelivery.notification.NotificationService;
+import com.kareem.fooddelivery.notification.OrderEventPublisher;
 import com.kareem.fooddelivery.repository.*;
 import com.kareem.fooddelivery.service.*;
 import com.kareem.fooddelivery.strategy.driver.NearestDriverStrategy;
@@ -24,14 +25,17 @@ public class App {
         OrderRepository orders = new InMemoryOrderRepository();
         DriverRepository drivers = new InMemoryDriverRepository();
         NotificationService notifier = new ConsoleNotificationService();
+        OrderEventPublisher eventPublisher = new OrderEventPublisher(notifier, restaurants);
         DataSeeder.seed(users, restaurants, menu);
         DataSeeder.seedDrivers(drivers);
 
         AuthService auth = new AuthService(users);
-        OrderStatusService statusService = new OrderStatusService(orders, drivers, notifier);
-        OrderService orderService = new OrderService(users, restaurants, orders, new OrderValidator(menu), statusService);
+        OrderStatusService statusService = new OrderStatusService(orders, drivers, eventPublisher);
+        OrderService orderService = new OrderService(users, restaurants, orders, new OrderValidator(menu),
+                statusService, eventPublisher);
         BillingService billing = new BillingService(orders, restaurants, new DeliveryFeeCalculator());
-        DeliveryAssignmentService assignment = new DeliveryAssignmentService(orders, restaurants, drivers, notifier);
+        DeliveryAssignmentService assignment = new DeliveryAssignmentService(orders, restaurants, drivers,
+                eventPublisher);
 
         Long customerId = auth.login("customer1", "pass123").getId();
         Address nearby = new Address("Rafidia St", "Nablus", 32.2230, 35.2560);
