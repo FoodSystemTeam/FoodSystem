@@ -13,10 +13,15 @@ import com.kareem.fooddelivery.model.OrderType;
 import com.kareem.fooddelivery.model.Restaurant;
 import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
+import com.kareem.fooddelivery.notification.OrderEvent;
+import com.kareem.fooddelivery.notification.OrderEventPublisher;
+import com.kareem.fooddelivery.notification.OrderEventType;
 import com.kareem.fooddelivery.repository.InMemoryDriverRepository;
 import com.kareem.fooddelivery.repository.OrderRepository;
 import com.kareem.fooddelivery.repository.RestaurantRepository;
 import com.kareem.fooddelivery.repository.UserRepository;
+import com.kareem.fooddelivery.util.SystemTimeProvider;
+import com.kareem.fooddelivery.util.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -28,6 +33,8 @@ public class OrderService {
     private final OrderValidator validator;
     private final OrderStatusService statusService;
     private final OrderFactory orderFactory;
+    private final OrderEventPublisher eventPublisher;
+    private final TimeProvider timeProvider;
 
     /** Sprint 2 constructor, still works: status changes just don't notify anyone. */
     public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
@@ -46,12 +53,44 @@ public class OrderService {
     public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
                         OrderRepository orderRepository, OrderValidator validator,
                         OrderStatusService statusService, OrderFactory orderFactory) {
+        this(userRepository, restaurantRepository, orderRepository, validator, statusService,
+                orderFactory, new OrderEventPublisher(), new SystemTimeProvider());
+    }
+
+    public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
+                        OrderRepository orderRepository, OrderValidator validator,
+                        OrderStatusService statusService, OrderFactory orderFactory,
+                        OrderEventPublisher eventPublisher, TimeProvider timeProvider) {
         this.userRepository = userRepository;
         this.restaurantRepository = restaurantRepository;
         this.orderRepository = orderRepository;
         this.validator = validator;
         this.statusService = statusService;
         this.orderFactory = orderFactory;
+        this.eventPublisher = java.util.Objects.requireNonNull(eventPublisher, "eventPublisher");
+        this.timeProvider = java.util.Objects.requireNonNull(timeProvider, "timeProvider");
+    }
+
+    public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
+                        OrderRepository orderRepository, OrderValidator validator,
+                        OrderStatusService statusService, TimeProvider timeProvider) {
+        this(userRepository, restaurantRepository, orderRepository, validator, statusService,
+                new OrderFactory(), new OrderEventPublisher(), timeProvider);
+    }
+
+    public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
+                        OrderRepository orderRepository, OrderValidator validator,
+                        OrderStatusService statusService, OrderEventPublisher eventPublisher) {
+        this(userRepository, restaurantRepository, orderRepository, validator, statusService,
+                new OrderFactory(), eventPublisher, new SystemTimeProvider());
+    }
+
+    public OrderService(UserRepository userRepository, RestaurantRepository restaurantRepository,
+                        OrderRepository orderRepository, OrderValidator validator,
+                        OrderStatusService statusService, OrderEventPublisher eventPublisher,
+                        TimeProvider timeProvider) {
+        this(userRepository, restaurantRepository, orderRepository, validator, statusService,
+                new OrderFactory(), eventPublisher, timeProvider);
     }
 
     /** Standard order (Sprint 2 signature). */
@@ -69,17 +108,24 @@ public class OrderService {
             throw new InvalidOrderException("Only customers can place orders");
         }
         Restaurant restaurant = restaurantRepository.findById(restaurantId)
-                .orElseThrow(() -> new NotFoundException("Restaurant not found: " + restaurantId));
+                .orElseThrow(() -> new NotFoundException(ServiceMessages.RESTAURANT_NOT_FOUND + restaurantId));
         if (!restaurant.isOpen()) {
             throw new InvalidOrderException("Restaurant is closed");
         }
 
         List<OrderItem> items = validator.validateAndBuildItems(restaurant, requests);
         Order order = orderFactory.create(type, customerId, restaurantId, items, address, scheduledFor);
-        order.validateTypeRules();
+        if (order instanceof com.kareem.fooddelivery.model.ScheduledOrder) {
+            ((com.kareem.fooddelivery.model.ScheduledOrder) order).validateTypeRules(timeProvider.now());
+        } else {
+            order.validateTypeRules();
+        }
         validator.validateDeliveryPolicies(restaurant, address, order.getTotal());
 
-        return orderRepository.save(order); // status is PENDING by construction
+        Order saved = orderRepository.save(order); // status is PENDING by construction
+        eventPublisher.notifyObservers(new OrderEvent(saved, OrderEventType.ORDER_PLACED,
+                null, saved.getStatus(), null, restaurant));
+        return saved;
     }
 
     public Order cancelOrder(Long orderId) {
@@ -93,6 +139,6 @@ public class OrderService {
 
     public Order getOrder(Long orderId) {
         return orderRepository.findById(orderId)
-                .orElseThrow(() -> new NotFoundException("Order not found: " + orderId));
+                .orElseThrow(() -> new NotFoundException(ServiceMessages.ORDER_NOT_FOUND + orderId));
     }
 }

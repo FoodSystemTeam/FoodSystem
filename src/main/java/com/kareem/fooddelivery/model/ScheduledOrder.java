@@ -3,6 +3,7 @@ package com.kareem.fooddelivery.model;
 import com.kareem.fooddelivery.exception.InvalidOrderException;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.kareem.fooddelivery.util.SystemTimeProvider;
 
 /** Scheduled orders must be delivered at a future time. */
 public class ScheduledOrder extends Order {
@@ -23,7 +24,14 @@ public class ScheduledOrder extends Order {
 
     @Override
     public void validateTypeRules() {
-        if (scheduledFor == null || !scheduledFor.isAfter(LocalDateTime.now())) {
+        validateTypeRules(new SystemTimeProvider().now());
+    }
+
+    public void validateTypeRules(LocalDateTime now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Current time is required");
+        }
+        if (scheduledFor == null || !scheduledFor.isAfter(now)) {
             throw new InvalidOrderException("Scheduled orders require a future delivery time");
         }
     }

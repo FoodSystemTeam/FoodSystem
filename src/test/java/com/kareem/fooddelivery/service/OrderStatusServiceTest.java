@@ -1,6 +1,7 @@
 package com.kareem.fooddelivery.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -250,7 +251,7 @@ class OrderStatusServiceTest {
     }
 
     @Test
-    void notificationFailurePropagatesAfterOrderAndDriverArePersisted() {
+    void notificationFailureDoesNotAbortStatusUpdate() {
         Order order = order(OrderStatus.OUT_FOR_DELIVERY, DRIVER_ID);
         Driver driver = driver(DriverStatus.BUSY);
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
@@ -259,10 +260,10 @@ class OrderStatusServiceTest {
         doThrow(new IllegalStateException("notification unavailable"))
                 .when(notificationService).send(CUSTOMER_ID, "Order #17 has been delivered");
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class,
+        Order result = assertDoesNotThrow(
                 () -> service.updateStatus(ORDER_ID, OrderStatus.DELIVERED));
 
-        assertEquals("notification unavailable", exception.getMessage());
+        assertSame(order, result);
         assertEquals(OrderStatus.DELIVERED, order.getStatus());
         assertEquals(DriverStatus.AVAILABLE, driver.getStatus());
         verify(driverRepository).save(driver);

@@ -23,10 +23,11 @@ public final class DataSeeder {
 
     public static void seed(UserRepository users, RestaurantRepository restaurants, MenuItemRepository menu) {
         users.save(new User("customer1", PasswordHasher.sha256("pass123"), "Sami Customer", Role.CUSTOMER));
-        users.save(new User("manager1", PasswordHasher.sha256("admin123"), "Mona Manager", Role.MANAGER));
+        User manager = users.save(new User("manager1", PasswordHasher.sha256("admin123"),
+                "Mona Manager", Role.MANAGER));
 
         Restaurant grill = restaurants.save(new Restaurant("Nablus Grill", true,
-                32.2211, 35.2544, 5.0, new BigDecimal("20.00")));
+                32.2211, 35.2544, 5.0, new BigDecimal("20.00"), manager.getId()));
         Restaurant cafe = restaurants.save(new Restaurant("Closed Cafe", false,
                 32.2250, 35.2600, 5.0, new BigDecimal("10.00")));
 

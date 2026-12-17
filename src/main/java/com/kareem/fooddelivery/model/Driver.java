@@ -26,6 +26,12 @@ public class Driver implements Identifiable {
         return true;
     }
 
+    /** Shared upper-bound policy used by the restricted vehicle types. */
+    protected boolean withinLimits(double tripDistanceKm, int itemCount,
+                                   double maxTripKm, int maxItems) {
+        return tripDistanceKm <= maxTripKm && itemCount <= maxItems;
+    }
+
     public boolean isAvailable() { return status == DriverStatus.AVAILABLE; }
 
     @Override public Long getId() { return id; }
