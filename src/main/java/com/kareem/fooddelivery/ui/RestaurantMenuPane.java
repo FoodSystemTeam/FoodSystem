@@ -16,6 +16,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.util.Objects;
 import java.util.List;
 
 public class RestaurantMenuPane extends VBox {
@@ -29,7 +30,6 @@ public class RestaurantMenuPane extends VBox {
         setPadding(new Insets(8));
 
         try {
-            AppContext.INSTANCE.selectedRestaurantId = restaurantId;
             Restaurant restaurant = AppContext.INSTANCE.restaurantService.getById(restaurantId);
 
             HBox header = new HBox(12);
@@ -114,11 +114,21 @@ public class RestaurantMenuPane extends VBox {
         addBtn.getStyleClass().add("primary-button");
         addBtn.setMinWidth(84);
         addBtn.setOnAction(e -> {
+            AppContext context = AppContext.INSTANCE;
+            if (!context.basket.isEmpty()
+                    && !Objects.equals(context.selectedRestaurantId, item.getRestaurantId())) {
+                basketInfo.setText(I18n.t("basket.singleRestaurant"));
+                basketInfo.getStyleClass().setAll("error-label");
+                return;
+            }
+            if (context.basket.isEmpty()) {
+                context.selectedRestaurantId = item.getRestaurantId();
+            }
             int q = qty.getValue();
-            AppContext.INSTANCE.basket.add(new OrderItemRequest(item.getId(), q));
-            AppContext.INSTANCE.selectedRestaurantId = item.getRestaurantId();
+            context.basket.add(new OrderItemRequest(item.getId(), q));
             if (basketInfo != null) {
                 basketInfo.setText(basketSummaryText());
+                basketInfo.getStyleClass().setAll("muted");
             }
             addBtn.setText(I18n.t("menu.add"));
         });

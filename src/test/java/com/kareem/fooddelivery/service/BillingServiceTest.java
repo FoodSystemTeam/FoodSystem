@@ -287,16 +287,20 @@ class BillingServiceTest {
     }
 
     @Test
-    void propagatesOrderSaveFailureAfterAttachingCalculatedBill() {
+    void restoresPreviousBillAndPropagatesOrderSaveFailure() {
+        Bill previous = new Bill(new BigDecimal("8.00"), new BigDecimal("2.00"),
+                BigDecimal.ZERO, new BigDecimal("10.00"), "PREVIOUS");
+        order.setBill(previous);
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
         when(restaurantRepository.findById(RESTAURANT_ID)).thenReturn(Optional.of(restaurant));
-        when(orderRepository.save(order)).thenThrow(new IllegalStateException("order store unavailable"));
+        IllegalStateException failure = new IllegalStateException("order store unavailable");
+        when(orderRepository.save(order)).thenThrow(failure);
 
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> service.calculateBill(ORDER_ID));
 
-        assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(new BigDecimal("12.00"), order.getBill().getFinalTotal());
+        assertSame(failure, exception);
+        assertSame(previous, order.getBill());
         verify(orderRepository).save(order);
     }
 

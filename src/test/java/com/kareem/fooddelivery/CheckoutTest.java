@@ -132,13 +132,14 @@ class CheckoutTest extends ApplicationTest {
 
             assertNotNull(context.currentOrderId);
             assertTrue(context.orders.findById(context.currentOrderId).isPresent());
-            assertFalse(context.basket.isEmpty());
+            assertTrue(context.basket.isEmpty());
+            assertOrderItems(context.currentOrderId);
             assertLabel(I18n.t("billing.pending"));
         });
     }
 
     @Test
-    void testBasketNotClearedOnBillingFailure() {
+    void testOrderItemsRemainAvailableForRetryWhenBillingFails() {
         interact(() -> {
             BillingService failingBilling = spy(originalBilling);
             doThrow(new IllegalStateException("Billing unavailable"))
@@ -150,8 +151,8 @@ class CheckoutTest extends ApplicationTest {
             press("location.select");
             press("order.place");
 
-            assertFalse(context.basket.isEmpty());
-            assertEquals(1, context.basket.size());
+            assertTrue(context.basket.isEmpty());
+            assertOrderItems(context.currentOrderId);
             assertNotNull(context.currentOrderId);
         });
     }
@@ -169,11 +170,13 @@ class CheckoutTest extends ApplicationTest {
             press("location.select");
             press("order.place");
             Long originalOrderId = context.currentOrderId;
-            assertFalse(context.basket.isEmpty());
+            int orderCount = context.orders.findAll().size();
+            assertTrue(context.basket.isEmpty());
 
             press("order.place");
 
             assertEquals(originalOrderId, context.currentOrderId);
+            assertEquals(orderCount, context.orders.findAll().size());
             assertTrue(context.basket.isEmpty());
             assertLabel(I18n.t("payment.heading"));
         });
@@ -217,14 +220,14 @@ class CheckoutTest extends ApplicationTest {
             Long orderId = context.currentOrderId;
             assertNotNull(orderId);
             assertEquals(orderCount + 1, context.orders.findAll().size());
-            assertFalse(context.basket.isEmpty());
+            assertTrue(context.basket.isEmpty());
             assertLabel("Navigation unavailable");
 
             press("order.place");
 
             assertEquals(orderId, context.currentOrderId);
             assertEquals(orderCount + 1, context.orders.findAll().size());
-            assertNotNull(context.checkoutSession.getBill());
+            assertNotNull(context.orders.findById(orderId).orElseThrow().getBill());
             assertTrue(context.basket.isEmpty());
             assertLabel(I18n.t("payment.heading"));
             verify(billing, times(1)).calculateBill(orderId);
@@ -285,6 +288,13 @@ class CheckoutTest extends ApplicationTest {
         assertEquals(orderCount, context.orders.findAll().size());
         assertEquals(1, context.basket.size());
         assertLabel(I18n.t("order.creation.failed"));
+    }
+
+    private void assertOrderItems(Long orderId) {
+        Order persisted = context.orders.findById(orderId).orElseThrow();
+        assertEquals(1, persisted.getItems().size());
+        assertEquals("Shawarma", persisted.getItems().get(0).getName());
+        assertEquals(2, persisted.getItems().get(0).getQuantity());
     }
 
     private void fillAddress(String contact, String lat, String lon) {

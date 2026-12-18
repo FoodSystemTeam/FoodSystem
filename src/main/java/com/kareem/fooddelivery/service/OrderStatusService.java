@@ -1,5 +1,6 @@
 package com.kareem.fooddelivery.service;
 
+import com.kareem.fooddelivery.exception.DriverNotAssignedException;
 import com.kareem.fooddelivery.exception.IllegalOrderStateException;
 import com.kareem.fooddelivery.exception.NotFoundException;
 import com.kareem.fooddelivery.model.Driver;
@@ -54,7 +55,7 @@ public class OrderStatusService {
         }
         Long driverId = order.getDriverId();
         if (newStatus == OrderStatus.OUT_FOR_DELIVERY && driverId == null) {
-            throw new IllegalOrderStateException("Assign a driver before dispatching the order");
+            throw new DriverNotAssignedException();
         }
 
         Driver driver = newStatus.isFinal() == true && driverId != null

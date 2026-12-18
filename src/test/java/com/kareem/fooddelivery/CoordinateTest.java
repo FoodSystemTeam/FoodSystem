@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.kareem.fooddelivery.dto.OrderItemRequest;
 import com.kareem.fooddelivery.model.Address;
 import com.kareem.fooddelivery.model.MenuItem;
+import com.kareem.fooddelivery.repository.InMemoryRepository;
 import com.kareem.fooddelivery.ui.AppContext;
 import com.kareem.fooddelivery.ui.CheckoutPane;
 import com.kareem.fooddelivery.ui.I18n;
+import java.lang.reflect.Field;
+import java.util.Map;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -23,10 +26,13 @@ class CoordinateTest extends ApplicationTest {
     private final AppContext context = AppContext.INSTANCE;
     private CheckoutPane pane;
     private Stage stage;
+    private I18n.Language previousLanguage;
+    private Long createdOrderId;
 
     @Override
     public void start(Stage stage) {
         this.stage = stage;
+        previousLanguage = I18n.current();
         I18n.setLanguage(I18n.Language.EN);
         pane = null;
         seedCoordinate();
@@ -38,6 +44,7 @@ class CoordinateTest extends ApplicationTest {
     @BeforeEach
     void resetBeforeTest() {
         interact(() -> {
+            createdOrderId = null;
             context.clearSession();
             seedCoordinate();
         });
@@ -55,7 +62,18 @@ class CoordinateTest extends ApplicationTest {
 
     @AfterEach
     void cleanup() {
-        interact(context::clearSession);
+        interact(() -> {
+            try {
+                if (createdOrderId != null) {
+                    context.payments.findByOrderId(createdOrderId).forEach(payment ->
+                            removeRecord(context.payments, payment.getId()));
+                    removeRecord(context.orders, createdOrderId);
+                }
+            } finally {
+                context.clearSession();
+                I18n.setLanguage(previousLanguage);
+            }
+        });
     }
 
     @Test
@@ -68,6 +86,7 @@ class CoordinateTest extends ApplicationTest {
             assertFalse(context.basket.isEmpty(), "Basket must be populated before checkout");
             press("order.place");
             assertNotNull(context.currentOrderId, "Checkout did not persist an order. Visible labels: " + labelTexts());
+            createdOrderId = context.currentOrderId;
             assertEquals(context.deliveryAddress,
                     context.orders.findById(context.currentOrderId).orElseThrow().getDeliveryAddress());
         });
@@ -200,6 +219,16 @@ class CoordinateTest extends ApplicationTest {
             if (node instanceof javafx.scene.Parent child) {
                 collectLabelTexts(child, texts);
             }
+        }
+    }
+
+    private static void removeRecord(Object repository, Long id) {
+        try {
+            Field store = InMemoryRepository.class.getDeclaredField("store");
+            store.setAccessible(true);
+            ((Map<?, ?>) store.get(repository)).remove(id);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
         }
     }
 }

@@ -18,6 +18,8 @@ import com.kareem.fooddelivery.notification.RestaurantNotificationObserver;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import com.kareem.fooddelivery.repository.InMemoryRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,10 +27,13 @@ import org.junit.jupiter.api.Test;
 class AppContextObserverWiringTest {
     private final AppContext context = AppContext.INSTANCE;
     private final List<OrderEvent> captured = new ArrayList<>();
+    private final List<Long> createdOrderIds = new ArrayList<>();
     private OrderObserver captureObserver;
 
     @BeforeEach
     void setup() {
+        captured.clear();
+        createdOrderIds.clear();
         context.clearSession();
         context.currentUser = context.auth.login("customer1", "pass123");
         MenuItem item = context.menu.findAll().stream()
@@ -47,7 +52,15 @@ class AppContextObserverWiringTest {
         if (captureObserver != null) {
             context.eventPublisher.unsubscribe(captureObserver);
         }
-        context.clearSession();
+        try {
+            for (Long orderId : createdOrderIds) {
+                context.payments.findByOrderId(orderId).forEach(payment ->
+                        removeRecord(context.payments, payment.getId()));
+                removeRecord(context.orders, orderId);
+            }
+        } finally {
+            context.clearSession();
+        }
     }
 
     @Test
@@ -77,6 +90,7 @@ class AppContextObserverWiringTest {
                 context.selectedRestaurantId,
                 List.copyOf(context.basket),
                 new Address("Main Street", "Nablus", 32.2211, 35.2544));
+        createdOrderIds.add(order.getId());
 
         assertTrue(order.getId() != null);
         assertEquals(1, captured.stream()
@@ -94,5 +108,15 @@ class AppContextObserverWiringTest {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         return field.get(target);
+    }
+
+    private static void removeRecord(Object repository, Long id) {
+        try {
+            Field store = InMemoryRepository.class.getDeclaredField("store");
+            store.setAccessible(true);
+            ((Map<?, ?>) store.get(repository)).remove(id);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
+        }
     }
 }

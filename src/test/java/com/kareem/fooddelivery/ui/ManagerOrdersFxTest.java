@@ -1,9 +1,12 @@
 package com.kareem.fooddelivery.ui;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 
 import com.kareem.fooddelivery.dto.OrderItemRequest;
 import com.kareem.fooddelivery.exception.AuthorizationException;
+import com.kareem.fooddelivery.exception.IllegalOrderStateException;
 import com.kareem.fooddelivery.model.Address;
 import com.kareem.fooddelivery.model.Driver;
 import com.kareem.fooddelivery.model.DriverStatus;
@@ -12,6 +15,8 @@ import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.model.User;
 import com.kareem.fooddelivery.repository.InMemoryRepository;
+import com.kareem.fooddelivery.service.OrderStatusService;
+import java.lang.reflect.Field;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +37,7 @@ class ManagerOrdersFxTest extends ApplicationTest {
     private Order order;
     private Driver driver;
     private Scene scene;
+    private final OrderStatusService originalStatusService = context.statusService;
 
     @Override
     public void start(Stage stage) {
@@ -61,6 +67,7 @@ class ManagerOrdersFxTest extends ApplicationTest {
     @AfterEach
     void restoreContext() {
         interact(() -> {
+            setFinalField(context, "statusService", originalStatusService);
             originalStatuses.forEach(Driver::setStatus);
             context.clearSession();
             I18n.setLanguage(language);
@@ -143,6 +150,27 @@ class ManagerOrdersFxTest extends ApplicationTest {
             visibleLabel(I18n.t("order.dispatchNeedsDriver"));
             assertEquals(OrderStatus.READY, order.getStatus());
             assertProgress(OrderStatus.READY);
+        });
+    }
+
+    @Test
+    void unrelatedDispatchFailureShowsItsActualError() {
+        interact(() -> {
+            openCard("order.manage");
+            advance("order.confirm", OrderStatus.CONFIRMED);
+            advance("order.prepare", OrderStatus.PREPARING);
+            advance("order.ready", OrderStatus.READY);
+            Button dispatchButton = button("order.outForDelivery");
+            OrderStatusService failingStatusService = mock(OrderStatusService.class);
+            doThrow(new IllegalOrderStateException("Dispatch persistence unavailable"))
+                    .when(failingStatusService).updateStatus(order.getId(), OrderStatus.OUT_FOR_DELIVERY);
+            setFinalField(context, "statusService", failingStatusService);
+
+            dispatchButton.fire();
+
+            visibleLabel(I18n.t("error.generic") + ": Dispatch persistence unavailable");
+            assertTrue(lookup(I18n.t("order.dispatchNeedsDriver")).tryQuery().isEmpty());
+            assertEquals(OrderStatus.READY, order.getStatus());
         });
     }
 
@@ -232,5 +260,15 @@ class ManagerOrdersFxTest extends ApplicationTest {
 
     private void assertNoButton(String key) {
         assertTrue(lookup(node -> node instanceof Button b && I18n.t(key).equals(b.getText())).tryQuery().isEmpty(), key);
+    }
+
+    private static void setFinalField(Object target, String name, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
+        }
     }
 }
