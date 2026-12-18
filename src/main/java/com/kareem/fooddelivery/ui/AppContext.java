@@ -59,10 +59,13 @@ public final class AppContext {
     public User currentUser;
 
     public final List<OrderItemRequest> basket = new ArrayList<>();
+    public final CheckoutSession checkoutSession = new CheckoutSession();
     public Long selectedRestaurantId;
+
     public void clearSession() {
         currentUser = null;
         basket.clear();
+        checkoutSession.clear();
         selectedRestaurantId = null;
         currentOrderId = null;
         deliveryAddress = null;

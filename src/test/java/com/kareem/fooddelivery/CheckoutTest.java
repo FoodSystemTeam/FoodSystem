@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.kareem.fooddelivery.dto.OrderItemRequest;
 import com.kareem.fooddelivery.model.Address;
@@ -202,6 +204,8 @@ class CheckoutTest extends ApplicationTest {
     @Test
     void persistedOrderIsNotDuplicatedWhenNavigationRefreshFails() {
         interact(() -> {
+            BillingService billing = spy(originalBilling);
+            setFinalField(context, "billing", billing);
             Mockito.doThrow(new IllegalStateException("Navigation unavailable"))
                     .when(navigator).refreshNavigation();
             fillAddress("0591234567", "32.2211", "35.2544");
@@ -220,7 +224,10 @@ class CheckoutTest extends ApplicationTest {
 
             assertEquals(orderId, context.currentOrderId);
             assertEquals(orderCount + 1, context.orders.findAll().size());
-            assertLabel(I18n.t("order.retry"));
+            assertNotNull(context.checkoutSession.getBill());
+            assertTrue(context.basket.isEmpty());
+            assertLabel(I18n.t("payment.heading"));
+            verify(billing, times(1)).calculateBill(orderId);
         });
     }
 

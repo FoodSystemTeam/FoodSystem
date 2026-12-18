@@ -8,6 +8,7 @@ import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.Payment;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -17,27 +18,19 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 public class CheckoutPane extends VBox {
     private final AppNavigator navigator;
+    private final List<Node> paymentSectionNodes = new ArrayList<>();
     private Label statusLabel;
-    private Long orderId;
+    private VBox billCard;
     private VBox summaryCard;
     private Label totalValue;
     // Coordinate fields for customer location (Issue 02)
     private TextField latField;
     private TextField lonField;
-
-    // Checkout state machine (Issue 03)
-    private enum CheckoutState {
-        NO_ORDER,
-        ORDER_CREATED,
-        BILL_PENDING,
-        CHECKOUT_COMPLETED
-    }
-
-    private CheckoutState state = CheckoutState.NO_ORDER;
 
     public CheckoutPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
@@ -147,6 +140,17 @@ public class CheckoutPane extends VBox {
         statusLabel.getStyleClass().add("muted");
 
         placeBtn.setOnAction(e -> {
+            CheckoutSession checkoutSession = AppContext.INSTANCE.checkoutSession;
+            if (checkoutSession.hasActiveOrder()) {
+                Long activeOrderId = checkoutSession.getOrderId();
+                if (checkoutSession.getBill() == null) {
+                    recoverBill(activeOrderId);
+                } else {
+                    statusLabel.setText(I18n.t("order.retry") + " #" + activeOrderId);
+                    statusLabel.getStyleClass().setAll("warning-label");
+                }
+                return;
+            }
             if (AppContext.INSTANCE.basket.isEmpty()) {
                 statusLabel.setText(I18n.t("basket.empty"));
                 statusLabel.getStyleClass().setAll("error-label");
@@ -166,16 +170,6 @@ public class CheckoutPane extends VBox {
                 Address addr = parseCustomerAddress(st, ci);
                 AppContext.INSTANCE.deliveryAddress = addr;
 
-                if (state == CheckoutState.BILL_PENDING && orderId != null) {
-                    recoverBill(orderId);
-                    return;
-                }
-                if (state == CheckoutState.ORDER_CREATED || state == CheckoutState.CHECKOUT_COMPLETED) {
-                    statusLabel.setText(I18n.t("order.retry") + " #" + orderId);
-                    statusLabel.getStyleClass().setAll("warning-label");
-                    return;
-                }
-
                 Long customerId = AppContext.INSTANCE.currentUser.getId();
                 Long restaurantId = AppContext.INSTANCE.selectedRestaurantId;
                 if (restaurantId == null) {
@@ -188,9 +182,9 @@ public class CheckoutPane extends VBox {
                     throw new IllegalStateException(I18n.t("order.creation.failed"));
                 }
 
-                orderId = placedOrder.getId();
+                Long orderId = placedOrder.getId();
+                AppContext.INSTANCE.checkoutSession.startOrder(orderId);
                 AppContext.INSTANCE.currentOrderId = orderId;
-                state = CheckoutState.ORDER_CREATED;
                 navigator.refreshNavigation();
                 recoverBill(orderId);
             } catch (Exception ex) {
@@ -200,6 +194,7 @@ public class CheckoutPane extends VBox {
         });
 
         getChildren().addAll(placeBtn, statusLabel);
+        restoreActiveCheckout();
     }
 
     private Address parseCustomerAddress(String street, String city) {
@@ -226,25 +221,74 @@ public class CheckoutPane extends VBox {
         }
     }
 
-    private void recoverBill(Long persistedOrderId) {
-        try {
-            Bill bill = AppContext.INSTANCE.billing.calculateBill(persistedOrderId);
-            state = CheckoutState.CHECKOUT_COMPLETED;
-            AppContext.INSTANCE.basket.clear();
-            statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId);
-            statusLabel.getStyleClass().setAll("success-label");
-            showBillBreakdown(bill);
-            showPaymentSection(persistedOrderId, bill.getFinalTotal());
-        } catch (Exception billEx) {
-            state = CheckoutState.BILL_PENDING;
-            statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId
-                    + ". " + I18n.t("billing.pending"));
-            statusLabel.getStyleClass().setAll("warning-label");
+    private void restoreActiveCheckout() {
+        CheckoutSession checkoutSession = AppContext.INSTANCE.checkoutSession;
+        Long persistedOrderId = checkoutSession.getOrderId();
+        if (persistedOrderId == null) {
+            return;
+        }
+
+        AppContext.INSTANCE.currentOrderId = persistedOrderId;
+        Bill bill = checkoutSession.getBill();
+        if (bill == null) {
+            Order order = AppContext.INSTANCE.orders.findById(persistedOrderId).orElse(null);
+            if (order != null) {
+                bill = order.getBill();
+                if (bill != null) {
+                    checkoutSession.storeBill(bill);
+                }
+            }
+        }
+
+        if (bill == null) {
+            showBillingPending(persistedOrderId);
+        } else {
+            completeCheckout(persistedOrderId, bill);
         }
     }
 
+    private void recoverBill(Long persistedOrderId) {
+        Bill bill;
+        try {
+            CheckoutSession checkoutSession = AppContext.INSTANCE.checkoutSession;
+            bill = checkoutSession.getBill();
+            if (bill == null) {
+                Order order = AppContext.INSTANCE.orders.findById(persistedOrderId)
+                        .orElseThrow(() -> new IllegalStateException(I18n.t("order.creation.failed")));
+                bill = order.getBill();
+                if (bill == null) {
+                    bill = AppContext.INSTANCE.billing.calculateBill(persistedOrderId);
+                }
+                checkoutSession.storeBill(bill);
+            }
+        } catch (Exception billEx) {
+            showBillingPending(persistedOrderId);
+            return;
+        }
+        completeCheckout(persistedOrderId, bill);
+    }
+
+    private void showBillingPending(Long persistedOrderId) {
+        statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId
+                + ". " + I18n.t("billing.pending"));
+        statusLabel.getStyleClass().setAll("warning-label");
+    }
+
+    private void completeCheckout(Long persistedOrderId, Bill bill) {
+        AppContext.INSTANCE.basket.clear();
+        rebuildSummary();
+        AppContext.INSTANCE.currentOrderId = persistedOrderId;
+        statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId);
+        statusLabel.getStyleClass().setAll("success-label");
+        showBillBreakdown(bill);
+        showPaymentSection(persistedOrderId, bill.getFinalTotal());
+    }
+
     private void showBillBreakdown(Bill bill) {
-        VBox billCard = new VBox(6);
+        if (billCard != null) {
+            getChildren().remove(billCard);
+        }
+        billCard = new VBox(6);
         billCard.getStyleClass().add("card");
         billCard.setPadding(new Insets(14));
         billCard.getChildren().addAll(
@@ -269,12 +313,11 @@ public class CheckoutPane extends VBox {
     }
 
     private void showPaymentSection(Long oid, BigDecimal due) {
-        // Remove existing payment section if present
-        getChildren().removeIf(node -> node instanceof VBox && ((VBox) node).getStyleClass().contains("payment-section"));
+        getChildren().removeAll(paymentSectionNodes);
+        paymentSectionNodes.clear();
 
         Label payHeading = new Label(I18n.t("payment.heading"));
         payHeading.getStyleClass().add("subheading");
-        getChildren().add(payHeading);
 
         // Issue 04: Check if payment was already processed
         boolean paymentProcessed = isPaymentProcessed(oid);
@@ -282,7 +325,6 @@ public class CheckoutPane extends VBox {
         TextField amount = new TextField(due != null ? due.toPlainString() : "");
         amount.setPromptText(I18n.t("payment.amount"));
         amount.getStyleClass().add("input");
-        getChildren().add(amount);
 
         Button payBtn = new Button(I18n.t("payment.payCash"));
         payBtn.getStyleClass().add("primary-button");
@@ -308,10 +350,12 @@ public class CheckoutPane extends VBox {
                     payBtn.setDisable(true);
                     payStatus.setText(I18n.t("payment.success"));
                     payStatus.getStyleClass().setAll("success-label");
+                    AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
                     return;
                 }
                 BigDecimal amt = new BigDecimal(amount.getText().trim());
                 Payment payment = AppContext.INSTANCE.paymentService.payCash(oid, amt);
+                AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
                 payStatus.setText(I18n.t("payment.success") + " (" + payment.getStatus() + ")");
                 payStatus.getStyleClass().setAll("success-label");
 
@@ -330,7 +374,11 @@ public class CheckoutPane extends VBox {
         statusBtn.getStyleClass().add("secondary-button");
         statusBtn.setOnAction(e -> navigator.showOrderStatus(oid));
 
-        getChildren().addAll(payBtn, payStatus, statusBtn);
+        paymentSectionNodes.addAll(List.of(payHeading, amount, payBtn, payStatus, statusBtn));
+        getChildren().addAll(paymentSectionNodes);
+        if (paymentProcessed) {
+            AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
+        }
     }
 
     // Track payment state - simple in-memory check
