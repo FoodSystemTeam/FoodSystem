@@ -6,7 +6,6 @@ import com.kareem.fooddelivery.model.Bill;
 import com.kareem.fooddelivery.model.MenuItem;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.Payment;
-import com.kareem.fooddelivery.model.Restaurant;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -102,15 +101,9 @@ public class CheckoutPane extends VBox {
                 if (!phone.matches("^[0-9+\\-\\s]{7,20}$")) {
                     throw new IllegalArgumentException(I18n.t("address.contactInvalid"));
                 }
+                Address addr = parseCustomerAddress(st, ci);
                 AppContext.INSTANCE.deliveryContactNumber = phone;
-                Restaurant restaurant = null;
-                try {
-                    restaurant = AppContext.INSTANCE.restaurantService.getById(AppContext.INSTANCE.selectedRestaurantId);
-                } catch (Exception ignored) {
-                }
-                // Issue 02: Do NOT use restaurant coordinates for customer address
-                // Restaurant coordinates are not customer coordinates
-                Address addr;
+                AppContext.INSTANCE.deliveryAddress = addr;
                 selectedLocationLabel.setText(I18n.t("location.review") + ": " + ci + ", " + st + " | " + phone);
                 statusLabel.setText(I18n.t("location.updated"));
                 statusLabel.getStyleClass().setAll("success-label");
@@ -129,6 +122,9 @@ public class CheckoutPane extends VBox {
         latField = new TextField();
         latField.setPromptText(I18n.t("address.lat"));
         latField.getStyleClass().add("input");
+        if (currentAddress != null) {
+            latField.setText(Double.toString(currentAddress.getLatitude()));
+        }
         getChildren().add(latField);
 
         Label lonLabel = new Label(I18n.t("address.lon"));
@@ -138,6 +134,9 @@ public class CheckoutPane extends VBox {
         lonField = new TextField();
         lonField.setPromptText(I18n.t("address.lon"));
         lonField.getStyleClass().add("input");
+        if (currentAddress != null) {
+            lonField.setText(Double.toString(currentAddress.getLongitude()));
+        }
         getChildren().add(lonField);
 
         Button placeBtn = new Button(I18n.t("order.place"));
@@ -154,13 +153,6 @@ public class CheckoutPane extends VBox {
                 return;
             }
             try {
-                // Issue 03: Check checkout state before placing order
-                if (state == CheckoutState.CHECKOUT_COMPLETED || state == CheckoutState.ORDER_CREATED) {
-                    // Use existing order - don't create a new one
-                    statusLabel.setText(I18n.t("order.retry") + " #" + orderId);
-                    return;
-                }
-
                 String st = street.getText().trim();
                 String ci = city.getText().trim();
                 String phone = contact.getText().trim();
@@ -171,17 +163,17 @@ public class CheckoutPane extends VBox {
                     throw new IllegalArgumentException(I18n.t("address.contactInvalid"));
                 }
                 AppContext.INSTANCE.deliveryContactNumber = phone;
-                Address addr = AppContext.INSTANCE.deliveryAddress;
-                if (addr == null || !addr.getStreet().equals(st) || !addr.getCity().equals(ci)) {
-                    Restaurant restaurant = null;
-                    try {
-                        restaurant = AppContext.INSTANCE.restaurantService.getById(AppContext.INSTANCE.selectedRestaurantId);
-                    } catch (Exception ignored) {
-                    }
-                    // Issue 02: Do NOT use restaurant coordinates for customer address
-                // Restaurant coordinates are not customer coordinates
-                addr = new Address(st, ci, 0.0, 0.0);
-                    AppContext.INSTANCE.deliveryAddress = addr;
+                Address addr = parseCustomerAddress(st, ci);
+                AppContext.INSTANCE.deliveryAddress = addr;
+
+                if (state == CheckoutState.BILL_PENDING && orderId != null) {
+                    recoverBill(orderId);
+                    return;
+                }
+                if (state == CheckoutState.ORDER_CREATED || state == CheckoutState.CHECKOUT_COMPLETED) {
+                    statusLabel.setText(I18n.t("order.retry") + " #" + orderId);
+                    statusLabel.getStyleClass().setAll("warning-label");
+                    return;
                 }
 
                 Long customerId = AppContext.INSTANCE.currentUser.getId();
@@ -190,37 +182,17 @@ public class CheckoutPane extends VBox {
                     throw new IllegalStateException(I18n.t("restaurants.empty"));
                 }
                 List<OrderItemRequest> basket = List.copyOf(AppContext.INSTANCE.basket);
-
-                // Issue 03: Set state to ORDER_CREATED - order was successfully placed
-                state = CheckoutState.ORDER_CREATED;
-                this.orderId = orderId;
-                AppContext.INSTANCE.currentOrderId = orderId;
-                navigator.refreshNavigation();
-
-                // Issue 03: Do NOT clear basket before ensuring successful bill calculation
-                // Keep the order and address for potential retry
-
-                // Try to calculate bill - if it fails, we still keep the order
-                try {
-                    Bill bill = AppContext.INSTANCE.billing.calculateBill(orderId);
-                    state = CheckoutState.CHECKOUT_COMPLETED;
-                    AppContext.INSTANCE.basket.clear();
-                    this.orderId = orderId;
-                    statusLabel.setText(I18n.t("order.created") + " #" + orderId);
-                    statusLabel.getStyleClass().setAll("success-label");
-                    showBillBreakdown(bill);
-                    showPaymentSection(orderId, bill.getFinalTotal());
-                } catch (Exception billEx) {
-                    // Bill calculation failed but order was created successfully
-                    // Issue 03: Keep the order and state, don't clear basket completely
-                    // Show message that order created but billing needs attention
-                    state = CheckoutState.BILL_PENDING;
-                    this.orderId = orderId;
-                    statusLabel.setText(I18n.t("order.created") + " #" + orderId + ". " + I18n.t("billing.pending"));
-                    statusLabel.getStyleClass().setAll("warning-label");
-                    showBillBreakdown(null);
-                    showPaymentSection(orderId, null);
+                Order placedOrder = AppContext.INSTANCE.orderService.placeOrder(
+                        customerId, restaurantId, basket, addr);
+                if (placedOrder == null || placedOrder.getId() == null) {
+                    throw new IllegalStateException(I18n.t("order.creation.failed"));
                 }
+
+                orderId = placedOrder.getId();
+                AppContext.INSTANCE.currentOrderId = orderId;
+                state = CheckoutState.ORDER_CREATED;
+                navigator.refreshNavigation();
+                recoverBill(orderId);
             } catch (Exception ex) {
                 statusLabel.setText(I18n.t("error.generic") + ": " + ex.getMessage());
                 statusLabel.getStyleClass().setAll("error-label");
@@ -228,6 +200,47 @@ public class CheckoutPane extends VBox {
         });
 
         getChildren().addAll(placeBtn, statusLabel);
+    }
+
+    private Address parseCustomerAddress(String street, String city) {
+        String latText = latField == null ? "" : latField.getText().trim();
+        String lonText = lonField == null ? "" : lonField.getText().trim();
+        if (latText.isEmpty() || lonText.isEmpty()) {
+            throw new IllegalArgumentException(I18n.t("address.invalidCoords"));
+        }
+        try {
+            double lat = Double.parseDouble(latText);
+            double lon = Double.parseDouble(lonText);
+            if (!Double.isFinite(lat) || !Double.isFinite(lon)) {
+                throw new IllegalArgumentException(I18n.t("address.invalidCoords"));
+            }
+            if (lat < -90.0 || lat > 90.0) {
+                throw new IllegalArgumentException(I18n.t("address.invalidLat"));
+            }
+            if (lon < -180.0 || lon > 180.0) {
+                throw new IllegalArgumentException(I18n.t("address.invalidLon"));
+            }
+            return new Address(street, city, lat, lon);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(I18n.t("address.invalidCoords"), ex);
+        }
+    }
+
+    private void recoverBill(Long persistedOrderId) {
+        try {
+            Bill bill = AppContext.INSTANCE.billing.calculateBill(persistedOrderId);
+            state = CheckoutState.CHECKOUT_COMPLETED;
+            AppContext.INSTANCE.basket.clear();
+            statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId);
+            statusLabel.getStyleClass().setAll("success-label");
+            showBillBreakdown(bill);
+            showPaymentSection(persistedOrderId, bill.getFinalTotal());
+        } catch (Exception billEx) {
+            state = CheckoutState.BILL_PENDING;
+            statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId
+                    + ". " + I18n.t("billing.pending"));
+            statusLabel.getStyleClass().setAll("warning-label");
+        }
     }
 
     private void showBillBreakdown(Bill bill) {
@@ -288,6 +301,15 @@ public class CheckoutPane extends VBox {
 
         payBtn.setOnAction(e -> {
             try {
+                if (oid == null) {
+                    throw new IllegalStateException(I18n.t("order.creation.failed"));
+                }
+                if (AppContext.INSTANCE.paymentService.isPaid(oid)) {
+                    payBtn.setDisable(true);
+                    payStatus.setText(I18n.t("payment.success"));
+                    payStatus.getStyleClass().setAll("success-label");
+                    return;
+                }
                 BigDecimal amt = new BigDecimal(amount.getText().trim());
                 Payment payment = AppContext.INSTANCE.paymentService.payCash(oid, amt);
                 payStatus.setText(I18n.t("payment.success") + " (" + payment.getStatus() + ")");

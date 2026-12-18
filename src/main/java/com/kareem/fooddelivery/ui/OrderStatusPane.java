@@ -177,7 +177,14 @@ public class OrderStatusPane extends VBox {
                 AppContext.INSTANCE.statusService.updateStatus(orderId, next);
                 refresh();
             } catch (Exception ex) {
-                showError(ex);
+                if (next == OrderStatus.OUT_FOR_DELIVERY) {
+                    Label err = new Label(I18n.t("order.dispatchNeedsDriver"));
+                    err.getStyleClass().add("error-label");
+                    err.setWrapText(true);
+                    getChildren().add(err);
+                } else {
+                    showError(ex);
+                }
             }
         });
         getChildren().add(btn);

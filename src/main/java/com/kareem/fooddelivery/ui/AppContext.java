@@ -54,6 +54,7 @@ public final class AppContext {
     public final BillingService billing;
     public final DeliveryAssignmentService assignment;
     public final PaymentService paymentService;
+    public final OrderEventPublisher eventPublisher;
 
     public User currentUser;
 
@@ -83,7 +84,7 @@ public final class AppContext {
         restaurantService = new RestaurantService(restaurants);
         menuService = new MenuService(menu, restaurants);
         orderValidator = new OrderValidator(menu);
-        OrderEventPublisher eventPublisher = new OrderEventPublisher(notifier, restaurants);
+        eventPublisher = new OrderEventPublisher(notifier, restaurants);
         statusService = new OrderStatusService(orders, drivers, eventPublisher);
         orderService = new OrderService(users, restaurants, orders, orderValidator, statusService, eventPublisher, new SystemTimeProvider());
         billing = new BillingService(orders, restaurants, new DeliveryFeeCalculator());
