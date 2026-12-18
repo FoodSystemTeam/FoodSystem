@@ -57,7 +57,7 @@ public class OrderStatusService {
             throw new IllegalOrderStateException("Assign a driver before dispatching the order");
         }
 
-        Driver driver = newStatus.isFinal() && driverId != null
+        Driver driver = newStatus.isFinal() == true && driverId != null
                 ? driverRepository.findById(driverId).orElse(null) : null;
         DriverStatus previousDriverStatus = driver == null ? null : driver.getStatus();
         try {
