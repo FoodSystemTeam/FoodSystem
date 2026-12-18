@@ -83,7 +83,7 @@ class OrderStatusServiceTest {
 
     @Test
     void outForDeliveryUsesSpecificNotificationMessage() {
-        Order order = order(OrderStatus.READY, null);
+        Order order = order(OrderStatus.READY, DRIVER_ID);
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
 
         Order result = service.updateStatus(ORDER_ID, OrderStatus.OUT_FOR_DELIVERY);
