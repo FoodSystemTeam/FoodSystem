@@ -257,7 +257,7 @@ public class CheckoutPane extends VBox {
         try {
             order = AppContext.INSTANCE.orderService.getOrder(activeOrderId);
         } catch (NotFoundException ex) {
-            checkoutSession.clearIfOrder(activeOrderId);
+            releaseUnavailableOrder(activeOrderId);
             showCheckoutMessage("checkout.orderUnavailable", "warning-label");
             return null;
         } catch (RuntimeException ex) {
@@ -287,7 +287,7 @@ public class CheckoutPane extends VBox {
             return null;
         }
         if (order.getStatus().isFinal() && order.getBill() == null) {
-            checkoutSession.clearIfOrder(activeOrderId);
+            releaseUnavailableOrder(activeOrderId);
             showCheckoutMessage("checkout.orderUnavailable", "warning-label");
             return null;
         }
@@ -328,17 +328,25 @@ public class CheckoutPane extends VBox {
     }
 
     private void clearMismatchedOrder(Long activeOrderId) {
+        releaseUnavailableOrder(activeOrderId);
+    }
+
+    private void releaseUnavailableOrder(Long activeOrderId) {
         AppContext.INSTANCE.checkoutSession.clearIfOrder(activeOrderId);
+        removeCheckoutPaymentDetails();
+        if (Objects.equals(AppContext.INSTANCE.currentOrderId, activeOrderId)) {
+            AppContext.INSTANCE.currentOrderId = null;
+            navigator.refreshNavigation();
+        }
+    }
+
+    private void removeCheckoutPaymentDetails() {
         if (billCard != null) {
             getChildren().remove(billCard);
             billCard = null;
         }
         getChildren().removeAll(paymentSectionNodes);
         paymentSectionNodes.clear();
-        if (Objects.equals(AppContext.INSTANCE.currentOrderId, activeOrderId)) {
-            AppContext.INSTANCE.currentOrderId = null;
-            navigator.refreshNavigation();
-        }
     }
 
     private void showError(RuntimeException ex) {
@@ -427,10 +435,14 @@ public class CheckoutPane extends VBox {
                 if (AppContext.INSTANCE.currentUser == null
                         || !Objects.equals(order.getCustomerId(), AppContext.INSTANCE.currentUser.getId())) {
                     clearMismatchedOrder(oid);
-                    throw new IllegalStateException(I18n.t("checkout.sessionMismatch"));
+                    showCheckoutMessage("checkout.sessionMismatch", "error-label");
+                    return;
                 }
                 if (order.getStatus() == OrderStatus.CANCELLED) {
-                    throw new IllegalStateException(I18n.t("checkout.orderCancelled"));
+                    AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
+                    removeCheckoutPaymentDetails();
+                    showCheckoutMessage("checkout.orderCancelled", "warning-label");
+                    return;
                 }
                 if (AppContext.INSTANCE.paymentService.isPaid(oid)) {
                     payBtn.setDisable(true);

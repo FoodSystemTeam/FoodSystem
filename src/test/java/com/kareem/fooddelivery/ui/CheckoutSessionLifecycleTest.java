@@ -21,6 +21,7 @@ import com.kareem.fooddelivery.repository.InMemoryRepository;
 import com.kareem.fooddelivery.repository.OrderRepository;
 import com.kareem.fooddelivery.service.BillingService;
 import com.kareem.fooddelivery.service.DeliveryFeeCalculator;
+import com.kareem.fooddelivery.service.OrderService;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
     private MainView mainView;
     private I18n.Language previousLanguage;
     private BillingService originalBilling;
+    private final OrderService originalOrderService = context.orderService;
     private final List<Long> createdOrderIds = new ArrayList<>();
     private Long testRestaurantId;
     private Long testMenuItemId;
@@ -71,6 +73,7 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
     void resetCheckout() {
         interact(() -> {
             setFinalField(context, "billing", originalBilling);
+            setFinalField(context, "orderService", originalOrderService);
             createdOrderIds.clear();
             testRestaurantId = null;
             testMenuItemId = null;
@@ -101,6 +104,7 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
                 }
             } finally {
                 setFinalField(context, "billing", originalBilling);
+                setFinalField(context, "orderService", originalOrderService);
                 context.clearSession();
                 I18n.setLanguage(previousLanguage);
             }
@@ -327,6 +331,115 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
         });
     }
 
+    @Test
+    void paymentActionForAnotherCustomersOrderRemovesItsPaymentDetails() {
+        interact(() -> {
+            Long orderId = placeOrder();
+            User otherCustomer = context.users.save(new User(
+                    "checkout-payment-other", "test", "Other Customer", Role.CUSTOMER));
+            replacementUserId = otherCustomer.getId();
+            context.currentUser = otherCustomer;
+
+            press("payment.payCash");
+
+            assertFalse(context.checkoutSession.hasActiveOrder());
+            assertNull(context.currentOrderId);
+            assertEquals(I18n.t("checkout.sessionMismatch"), visibleStatusMessage());
+            assertFalse(hasLabel(I18n.t("payment.heading")));
+            assertTrue(context.paymentService.getPayments(orderId).isEmpty());
+        });
+    }
+
+    @Test
+    void alreadyPaidOrderWithStaleCheckoutSessionIsReleasedOnReturn() {
+        interact(() -> {
+            int orderCount = context.orders.findAll().size();
+            Long orderId = placeOrder();
+            BigDecimal due = context.orderService.getOrder(orderId).getBill().getFinalTotal();
+
+            context.paymentService.payCash(orderId, due);
+            assertEquals(orderId, context.checkoutSession.getOrderId());
+
+            navigateToCheckout();
+
+            assertFalse(context.checkoutSession.hasActiveOrder());
+            assertLabel(I18n.t("payment.success"));
+            assertFalse(hasExactLabel(I18n.t("payment.heading")));
+            assertEquals(1, context.paymentService.getPayments(orderId).size());
+            assertEquals(orderCount + 1, context.orders.findAll().size());
+            press("order.place");
+            assertEquals(orderCount + 1, context.orders.findAll().size());
+        });
+    }
+
+    @Test
+    void missingPersistedOrderReleasesSessionAndPreservesNewBasket() {
+        interact(() -> {
+            createOtherRestaurant();
+            int orderCount = context.orders.findAll().size();
+            Long staleOrderId = placeOrder();
+            addMenuItemFromRestaurant("Checkout Test Bistro", "Test Pasta");
+            removeRecord(context.orders, staleOrderId);
+
+            navigateToCheckout();
+
+            assertFalse(context.checkoutSession.hasActiveOrder());
+            assertNull(context.currentOrderId);
+            assertBasketContains(testMenuItemId, 1);
+            assertEquals(I18n.t("checkout.orderUnavailable"), visibleStatusMessage());
+
+            Long replacementOrderId = placeOrder();
+            Order replacementOrder = context.orderService.getOrder(replacementOrderId);
+            assertNotEquals(staleOrderId, replacementOrderId);
+            assertEquals(testRestaurantId, replacementOrder.getRestaurantId());
+            assertEquals("Test Pasta", replacementOrder.getItems().get(0).getName());
+            assertEquals(orderCount + 1, context.orders.findAll().size());
+        });
+    }
+
+    @Test
+    void addingFromDifferentRestaurantDoesNotMixOrReplacePendingBasket() {
+        interact(() -> {
+            createOtherRestaurant();
+            MenuItem existingItem = context.menu.findAll().stream()
+                    .filter(item -> item.getName().equals("Shawarma"))
+                    .findFirst().orElseThrow();
+
+            addMenuItemFromRestaurant("Checkout Test Bistro", "Test Pasta");
+
+            assertEquals(1, context.basket.size());
+            assertEquals(existingItem.getId(), context.basket.get(0).getMenuItemId());
+            assertEquals(2, context.basket.get(0).getQuantity());
+            assertEquals(existingItem.getRestaurantId(), context.selectedRestaurantId);
+            RestaurantMenuPane menuPane = (RestaurantMenuPane) currentPage();
+            Label basketMessage = findNode(menuPane, Label.class,
+                    label -> I18n.t("basket.singleRestaurant").equals(label.getText()));
+            assertNotNull(basketMessage);
+            assertTrue(basketMessage.getStyleClass().contains("error-label"));
+        });
+    }
+
+    @Test
+    void transientOrderLookupFailureKeepsActiveSessionForRetry() {
+        interact(() -> {
+            Long orderId = placeOrder();
+            int orderCount = context.orders.findAll().size();
+            OrderService failingOrderService = spy(originalOrderService);
+            doThrow(new IllegalStateException("temporary order lookup failure"))
+                    .when(failingOrderService).getOrder(orderId);
+            setFinalField(context, "orderService", failingOrderService);
+
+            navigateToCheckout();
+
+            assertTrue(context.checkoutSession.hasActiveOrder());
+            assertLabel("temporary order lookup failure");
+            press("order.place");
+            assertEquals(orderId, context.checkoutSession.getOrderId());
+            assertEquals(orderCount, context.orders.findAll().size());
+            assertLabel("temporary order lookup failure");
+        });
+    }
+
     private Long placeOrder() {
         fillAddress();
         press("location.select");
@@ -478,6 +591,13 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
                 .filter(Label.class::isInstance)
                 .map(Label.class::cast)
                 .anyMatch(candidate -> candidate.getText().contains(text));
+    }
+
+    private boolean hasExactLabel(String text) {
+        return checkoutPane().getChildren().stream()
+                .filter(Label.class::isInstance)
+                .map(Label.class::cast)
+                .anyMatch(candidate -> text.equals(candidate.getText()));
     }
 
     private CheckoutPane checkoutPane() {
