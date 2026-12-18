@@ -6,7 +6,7 @@ import com.kareem.fooddelivery.util.TimeProvider;
 
 /** Delivery fee x 1.5. */
 public class PeakHourPricingStrategy implements PricingStrategy {
-    private static final BigDecimal MULTIPLIER = new BigDecimal("1.5");
+    private static final BigDecimal DEFAULT_MULTIPLIER = new BigDecimal("1.5");
     private final TimeProvider timeProvider;
     private final LocalTime peakStart;
     private final LocalTime peakEnd;
@@ -17,11 +17,11 @@ public class PeakHourPricingStrategy implements PricingStrategy {
         this.timeProvider = null;
         this.peakStart = null;
         this.peakEnd = null;
-        this.multiplier = MULTIPLIER;
+        this.multiplier = DEFAULT_MULTIPLIER;
     }
 
     public PeakHourPricingStrategy(TimeProvider timeProvider, LocalTime peakStart,
-                                   LocalTime peakEnd, BigDecimal multiplier) {
+                                    LocalTime peakEnd, BigDecimal multiplier) {
         this.timeProvider = java.util.Objects.requireNonNull(timeProvider, "timeProvider");
         this.peakStart = java.util.Objects.requireNonNull(peakStart, "peakStart");
         this.peakEnd = java.util.Objects.requireNonNull(peakEnd, "peakEnd");

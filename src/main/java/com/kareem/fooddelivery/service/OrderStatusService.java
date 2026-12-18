@@ -17,7 +17,7 @@ import com.kareem.fooddelivery.repository.OrderRepository;
 /** US4.1 - the only place an order's status changes: validates, saves, frees driver, notifies. */
 public class OrderStatusService {
     private final OrderRepository orderRepository;
-    private final DriverRepository orderrepository;
+    private final DriverRepository driverRepository;
     private final OrderEventPublisher eventPublisher;
 
     public OrderStatusService(OrderRepository orderRepository, DriverRepository driverRepository,
@@ -28,7 +28,7 @@ public class OrderStatusService {
     public OrderStatusService(OrderRepository orderRepository, DriverRepository driverRepository,
                               OrderEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
-        this.orderrepository = driverRepository;
+        this.driverRepository = driverRepository;
         this.eventPublisher = java.util.Objects.requireNonNull(eventPublisher, "eventPublisher");
     }
 
@@ -58,13 +58,13 @@ public class OrderStatusService {
         }
 
         Driver driver = newStatus.isFinal() == true && driverId != null
-                ? orderrepository.findById(driverId).orElse(null) : null;
+                ? driverRepository.findById(driverId).orElse(null) : null;
         DriverStatus previousDriverStatus = driver == null ? null : driver.getStatus();
         try {
             order.setStatus(newStatus);
             if (driver != null) {
                 driver.setStatus(DriverStatus.AVAILABLE);
-                orderrepository.save(driver);
+                driverRepository.save(driver);
             }
             orderRepository.save(order);
         } catch (RuntimeException failure) {
