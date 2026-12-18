@@ -1,5 +1,6 @@
 package com.kareem.fooddelivery.ui;
 
+import com.kareem.fooddelivery.exception.AuthorizationException;
 import com.kareem.fooddelivery.model.User;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -100,7 +101,11 @@ public class HomeView implements AppNavigator {
     }
 
     private VBox buildWelcomeSection() {
-        Label welcome = new Label(I18n.t("welcome") + ", " + AppContext.INSTANCE.currentUser.getFullName());
+        User user = AppContext.INSTANCE.currentUser;
+        if (user == null) {
+            throw new AuthorizationException("Authentication required");
+        }
+        Label welcome = new Label(I18n.t("welcome") + ", " + user.getFullName());
         welcome.getStyleClass().add("welcome-label");
 
         Label subtitle = new Label(I18n.t("home.description"));
