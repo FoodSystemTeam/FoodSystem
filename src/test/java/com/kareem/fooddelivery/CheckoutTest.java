@@ -7,10 +7,12 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 
 import com.kareem.fooddelivery.dto.OrderItemRequest;
+import com.kareem.fooddelivery.model.Address;
 import com.kareem.fooddelivery.model.MenuItem;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.repository.InMemoryRepository;
 import com.kareem.fooddelivery.service.BillingService;
+import com.kareem.fooddelivery.service.OrderService;
 import com.kareem.fooddelivery.ui.AppContext;
 import com.kareem.fooddelivery.ui.AppNavigator;
 import com.kareem.fooddelivery.ui.CheckoutPane;
@@ -33,15 +35,19 @@ class CheckoutTest extends ApplicationTest {
     private I18n.Language previousLanguage;
     private CheckoutPane pane;
     private BillingService originalBilling;
+    private OrderService originalOrderService;
+    private AppNavigator navigator;
 
     @Override
     public void start(Stage stage) {
         previousLanguage = I18n.current();
         I18n.setLanguage(I18n.Language.EN);
         originalBilling = context.billing;
+        originalOrderService = context.orderService;
+        navigator = Mockito.mock(AppNavigator.class);
         pane = null;
         seedCheckout();
-        pane = new CheckoutPane(Mockito.mock(AppNavigator.class));
+        pane = new CheckoutPane(navigator);
         stage.setScene(new Scene(pane, 800, 900));
         stage.show();
     }
@@ -50,6 +56,8 @@ class CheckoutTest extends ApplicationTest {
     void resetBeforeTest() {
         interact(() -> {
             setFinalField(context, "billing", originalBilling);
+            setFinalField(context, "orderService", originalOrderService);
+            Mockito.reset(navigator);
             context.clearSession();
             seedCheckout();
         });
@@ -69,6 +77,7 @@ class CheckoutTest extends ApplicationTest {
     void cleanup() {
         interact(() -> {
             setFinalField(context, "billing", originalBilling);
+            setFinalField(context, "orderService", originalOrderService);
             Long id = context.currentOrderId;
             if (id != null) {
                 context.payments.findByOrderId(id).forEach(payment ->
@@ -177,10 +186,59 @@ class CheckoutTest extends ApplicationTest {
             Long orderId = context.currentOrderId;
             int orderCount = context.orders.findAll().size();
 
+            MenuItem item = context.menu.findAll().stream()
+                    .filter(entry -> entry.getName().equals("Shawarma"))
+                    .findFirst().orElseThrow();
+            context.basket.add(new OrderItemRequest(item.getId(), 2));
             press("order.place");
 
             assertEquals(orderId, context.currentOrderId);
             assertEquals(orderCount, context.orders.findAll().size());
+            assertEquals(1, context.basket.size());
+            assertLabel(I18n.t("order.retry"));
+        });
+    }
+
+    @Test
+    void persistedOrderIsNotDuplicatedWhenNavigationRefreshFails() {
+        interact(() -> {
+            Mockito.doThrow(new IllegalStateException("Navigation unavailable"))
+                    .when(navigator).refreshNavigation();
+            fillAddress("0591234567", "32.2211", "35.2544");
+            press("location.select");
+            int orderCount = context.orders.findAll().size();
+
+            press("order.place");
+
+            Long orderId = context.currentOrderId;
+            assertNotNull(orderId);
+            assertEquals(orderCount + 1, context.orders.findAll().size());
+            assertFalse(context.basket.isEmpty());
+            assertLabel("Navigation unavailable");
+
+            press("order.place");
+
+            assertEquals(orderId, context.currentOrderId);
+            assertEquals(orderCount + 1, context.orders.findAll().size());
+            assertLabel(I18n.t("order.retry"));
+        });
+    }
+
+    @Test
+    void nullOrderServiceResultShowsErrorAndPreservesBasket() {
+        interact(() -> {
+            stubOrderServiceResult(null);
+            assertOrderCreationFailurePreservesBasket();
+        });
+    }
+
+    @Test
+    void orderWithoutPersistedIdShowsErrorAndPreservesBasket() {
+        interact(() -> {
+            Order orderWithoutId = Mockito.mock(Order.class);
+            Mockito.when(orderWithoutId.getId()).thenReturn(null);
+            stubOrderServiceResult(orderWithoutId);
+            assertOrderCreationFailurePreservesBasket();
         });
     }
 
@@ -200,6 +258,26 @@ class CheckoutTest extends ApplicationTest {
             assertEquals(paidCount, context.paymentService.getPayments(context.currentOrderId).size());
             assertTrue(context.paymentService.isPaid(context.currentOrderId));
         });
+    }
+
+    private void stubOrderServiceResult(Order result) {
+        OrderService orderService = spy(originalOrderService);
+        Mockito.doReturn(result).when(orderService).placeOrder(
+                Mockito.anyLong(), Mockito.anyLong(), Mockito.anyList(),
+                Mockito.any(Address.class));
+        setFinalField(context, "orderService", orderService);
+    }
+
+    private void assertOrderCreationFailurePreservesBasket() {
+        int orderCount = context.orders.findAll().size();
+        fillAddress("0591234567", "32.2211", "35.2544");
+        press("location.select");
+        press("order.place");
+
+        assertNull(context.currentOrderId);
+        assertEquals(orderCount, context.orders.findAll().size());
+        assertEquals(1, context.basket.size());
+        assertLabel(I18n.t("order.creation.failed"));
     }
 
     private void fillAddress(String contact, String lat, String lon) {

@@ -131,6 +131,37 @@ class ManagerOrdersFxTest extends ApplicationTest {
     }
 
     @Test
+    void dispatchWithoutAssignedDriverShowsErrorAndKeepsOrderReady() {
+        interact(() -> {
+            openCard("order.manage");
+            advance("order.confirm", OrderStatus.CONFIRMED);
+            advance("order.prepare", OrderStatus.PREPARING);
+            advance("order.ready", OrderStatus.READY);
+
+            press("order.outForDelivery");
+
+            visibleLabel(I18n.t("order.dispatchNeedsDriver"));
+            assertEquals(OrderStatus.READY, order.getStatus());
+            assertProgress(OrderStatus.READY);
+        });
+    }
+
+    @Test
+    void staleStatusActionShowsErrorAfterOrderIsCancelledElsewhere() {
+        interact(() -> {
+            openCard("order.manage");
+            Button confirmButton = button("order.confirm");
+            context.orderService.cancelOrder(order.getId());
+
+            confirmButton.fire();
+
+            assertEquals(OrderStatus.CANCELLED, order.getStatus());
+            visibleLabel(I18n.t("error.generic")
+                    + ": Order is CANCELLED and cannot be modified");
+        });
+    }
+
+    @Test
     void noEligibleDriverShowsErrorAndKeepsAssignmentAvailable() {
         interact(() -> {
             driver.setStatus(DriverStatus.BUSY);

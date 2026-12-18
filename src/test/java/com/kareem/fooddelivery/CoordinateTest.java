@@ -22,9 +22,11 @@ import org.testfx.framework.junit5.ApplicationTest;
 class CoordinateTest extends ApplicationTest {
     private final AppContext context = AppContext.INSTANCE;
     private CheckoutPane pane;
+    private Stage stage;
 
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
         I18n.setLanguage(I18n.Language.EN);
         pane = null;
         seedCoordinate();
@@ -81,12 +83,22 @@ class CoordinateTest extends ApplicationTest {
     }
 
     @Test
+    void latitudeBelowMinimumIsRejected() {
+        interact(() -> fillAddressAndAssert("-91", "35", "address.invalidLat"));
+    }
+
+    @Test
     void invalidLongitudeIsRejected() {
         interact(() -> {
             fillAddress("32", "-181");
             press("location.select");
             assertLabel(I18n.t("error.generic") + ": " + I18n.t("address.invalidLon"));
         });
+    }
+
+    @Test
+    void longitudeAboveMaximumIsRejected() {
+        interact(() -> fillAddressAndAssert("32", "181", "address.invalidLon"));
     }
 
     @Test
@@ -107,6 +119,25 @@ class CoordinateTest extends ApplicationTest {
     @Test
     void nanAndInfinityAreRejected() {
         interact(() -> fillAddressAndAssert("NaN", "Infinity", "address.invalidCoords"));
+    }
+
+    @Test
+    void infiniteLongitudeIsRejectedWhenLatitudeIsFinite() {
+        interact(() -> fillAddressAndAssert("32", "Infinity", "address.invalidCoords"));
+    }
+
+    @Test
+    void savedDeliveryCoordinatesArePrefilledInCheckout() {
+        interact(() -> {
+            context.deliveryAddress =
+                    new Address("Old Street", "Nablus", 32.2211, 35.2544);
+            pane = new CheckoutPane(Mockito.mock(
+                    com.kareem.fooddelivery.ui.AppNavigator.class));
+            stage.setScene(new Scene(pane, 800, 900));
+
+            assertEquals("32.2211", field("address.lat").getText());
+            assertEquals("35.2544", field("address.lon").getText());
+        });
     }
 
     @Test
