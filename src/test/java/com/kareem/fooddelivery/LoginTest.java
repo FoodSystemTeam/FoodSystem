@@ -17,8 +17,11 @@ import org.junit.jupiter.api.Test;
 import org.testfx.framework.junit5.ApplicationTest;
 
 class LoginTest extends ApplicationTest {
+    private Stage stage;
+
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
         I18n.setLanguage(I18n.Language.EN);
         AppContext.INSTANCE.clearSession();
         new FoodDeliveryApp().start(stage);
@@ -109,6 +112,8 @@ class LoginTest extends ApplicationTest {
 
     private void openLoginView() {
         lookup(".primary-button").queryAs(Button.class).fire();
+        stage.getScene().getRoot().applyCss();
+        stage.getScene().getRoot().layout();
     }
 
     private void enter(String email, String password) {
