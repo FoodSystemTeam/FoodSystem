@@ -219,7 +219,7 @@ class OrderStatusServiceTest {
     }
 
     @Test
-    void failedOrderSaveLeavesOrderStatusMutatedButDoesNotNotify() {
+    void failedOrderSaveRestoresPreviousStatusAndDoesNotNotify() {
         Order order = order(OrderStatus.PENDING, null);
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
         when(orderRepository.save(order)).thenThrow(new IllegalStateException("order store unavailable"));
@@ -228,12 +228,12 @@ class OrderStatusServiceTest {
                 () -> service.updateStatus(ORDER_ID, OrderStatus.CONFIRMED));
 
         assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
         verify(notificationService, never()).send(any(), any());
     }
 
     @Test
-    void failedOrderSaveAfterFinalTransitionStillReleasesDriver() {
+    void failedDeliverySaveKeepsOrderInTransitAndDriverBusy() {
         Order order = order(OrderStatus.OUT_FOR_DELIVERY, DRIVER_ID);
         Driver driver = driver(DriverStatus.BUSY);
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
@@ -244,8 +244,9 @@ class OrderStatusServiceTest {
                 () -> service.updateStatus(ORDER_ID, OrderStatus.DELIVERED));
 
         assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(OrderStatus.DELIVERED, order.getStatus());
-        assertEquals(DriverStatus.AVAILABLE, driver.getStatus());
+        assertEquals(OrderStatus.OUT_FOR_DELIVERY, order.getStatus());
+        assertEquals(DriverStatus.BUSY, driver.getStatus());
+        assertEquals(DRIVER_ID, order.getDriverId());
         verify(driverRepository).save(driver);
         verify(notificationService, never()).send(any(), any());
     }
