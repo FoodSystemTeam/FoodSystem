@@ -2,6 +2,7 @@ package com.kareem.fooddelivery.service;
 
 import com.kareem.fooddelivery.exception.IllegalOrderStateException;
 import com.kareem.fooddelivery.exception.NotFoundException;
+import com.kareem.fooddelivery.model.Driver;
 import com.kareem.fooddelivery.model.DriverStatus;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
@@ -51,24 +52,30 @@ public class OrderStatusService {
         if (!current.canTransitionTo(newStatus)) {
             throw new IllegalOrderStateException("Invalid status transition: " + current + " -> " + newStatus);
         }
-        order.setStatus(newStatus);
-        if (newStatus.isFinal()) {
-            releaseDriver(order);
+        Long driverId = order.getDriverId();
+        if (newStatus == OrderStatus.OUT_FOR_DELIVERY && driverId == null) {
+            throw new IllegalOrderStateException("Assign a driver before dispatching the order");
         }
-        orderRepository.save(order);
+
+        Driver driver = newStatus.isFinal() == true && driverId != null
+                ? driverRepository.findById(driverId).orElse(null) : null;
+        DriverStatus previousDriverStatus = driver == null ? null : driver.getStatus();
+        try {
+            order.setStatus(newStatus);
+            if (driver != null) {
+                driver.setStatus(DriverStatus.AVAILABLE);
+                driverRepository.save(driver);
+            }
+            orderRepository.save(order);
+        } catch (RuntimeException failure) {
+            PersistenceRollback.restore(failure, () -> order.setStatus(current));
+            if (driver != null) {
+                PersistenceRollback.restore(failure, () -> driver.setStatus(previousDriverStatus));
+            }
+            throw failure;
+        }
         eventPublisher.notifyObservers(new OrderEvent(order, OrderEventType.STATUS_CHANGED,
                 current, newStatus, null, null));
         return order;
     }
-
-    private void releaseDriver(Order order) {
-        if (order.getDriverId() == null) {
-            return;
-        }
-        driverRepository.findById(order.getDriverId()).ifPresent(driver -> {
-            driver.setStatus(DriverStatus.AVAILABLE);
-            driverRepository.save(driver);
-        });
-    }
-
 }

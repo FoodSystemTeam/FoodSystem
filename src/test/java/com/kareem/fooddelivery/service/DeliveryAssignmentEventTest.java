@@ -1,6 +1,7 @@
 package com.kareem.fooddelivery.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -134,7 +135,7 @@ class DeliveryAssignmentEventTest {
     }
 
     @Test
-    void orderSaveFailureLeavesInMemoryAssignmentButPublishesNoEvent() {
+    void orderSaveFailureRollsBackAssignmentAndPublishesNoEvent() {
         stubAssignableOrder();
         when(driverRepository.findById(DRIVER_ID)).thenReturn(Optional.of(eligibleDriver));
         when(driverRepository.save(eligibleDriver)).thenReturn(eligibleDriver);
@@ -145,8 +146,8 @@ class DeliveryAssignmentEventTest {
                 () -> service.assignDriver(ORDER_ID, DRIVER_ID));
 
         assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(DriverStatus.BUSY, eligibleDriver.getStatus());
-        assertEquals(DRIVER_ID, order.getDriverId());
+        assertEquals(DriverStatus.AVAILABLE, eligibleDriver.getStatus());
+        assertNull(order.getDriverId());
         verify(eventPublisher, never()).notifyObservers(any(OrderEvent.class));
     }
 

@@ -272,7 +272,7 @@ class DeliveryAssignmentServiceTest {
     }
 
     @Test
-    void orderSaveFailureLeavesDriverBusyAndOrderAssociatedInMemory() {
+    void orderSaveFailureKeepsDriverAvailableAndOrderUnassigned() {
         stubOrderAndRestaurant();
         when(driverRepository.findById(DRIVER_ID)).thenReturn(Optional.of(eligibleDriver));
         when(orderRepository.save(order)).thenThrow(new IllegalStateException("order store unavailable"));
@@ -281,8 +281,8 @@ class DeliveryAssignmentServiceTest {
                 () -> service.assignDriver(ORDER_ID, DRIVER_ID));
 
         assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(DriverStatus.BUSY, eligibleDriver.getStatus());
-        assertEquals(DRIVER_ID, order.getDriverId());
+        assertEquals(DriverStatus.AVAILABLE, eligibleDriver.getStatus());
+        assertNull(order.getDriverId());
         verify(driverRepository).save(eligibleDriver);
         verify(notificationService, never()).send(any(), any());
     }

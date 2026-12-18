@@ -162,10 +162,18 @@ public class DeliveryAssignmentService {
      * @return updated order
      */
     private Order assign(Order order, Driver driver, Restaurant restaurant) {
-        driver.setStatus(DriverStatus.BUSY);
-        driverRepository.save(driver);
-        order.setDriverId(driver.getId());
-        orderRepository.save(order);
+        DriverStatus previousDriverStatus = driver.getStatus();
+        Long previousDriverId = order.getDriverId();
+        try {
+            driver.setStatus(DriverStatus.BUSY);
+            driverRepository.save(driver);
+            order.setDriverId(driver.getId());
+            orderRepository.save(order);
+        } catch (RuntimeException failure) {
+            PersistenceRollback.restore(failure, () -> order.setDriverId(previousDriverId));
+            PersistenceRollback.restore(failure, () -> driver.setStatus(previousDriverStatus));
+            throw failure;
+        }
         eventPublisher.notifyObservers(new OrderEvent(order, OrderEventType.DRIVER_ASSIGNED,
                 null, null, driver, restaurant));
         return order;

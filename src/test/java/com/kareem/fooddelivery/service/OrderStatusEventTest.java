@@ -99,7 +99,7 @@ class OrderStatusEventTest {
                 () -> service.applyStatus(order, OrderStatus.CONFIRMED));
 
         assertEquals("order store unavailable", exception.getMessage());
-        assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
         verify(eventPublisher, never()).notifyObservers(any(OrderEvent.class));
     }
 
