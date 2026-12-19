@@ -3,13 +3,19 @@ package com.kareem.fooddelivery.model;
 /** Lifecycle: PENDING -> CONFIRMED -> PREPARING -> READY -> OUT_FOR_DELIVERY -> DELIVERED. */
 public enum OrderStatus {
     /** Order has been placed but not yet confirmed. */
+    PENDING,
     /** Restaurant has confirmed the order. */
+    CONFIRMED,
     /** Restaurant is preparing the order. */
+    PREPARING,
     /** Order is ready for delivery pickup. */
+    READY,
     /** Driver is carrying the order to the customer. */
+    OUT_FOR_DELIVERY,
     /** Order has reached the customer. */
+    DELIVERED,
     /** Order has been cancelled. */
-    PENDING, CONFIRMED, PREPARING, READY, OUT_FOR_DELIVERY, DELIVERED, CANCELLED;
+    CANCELLED;
 
     /** Cancellable only before preparation starts. */
     public boolean isCancellable() {

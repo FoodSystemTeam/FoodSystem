@@ -10,9 +10,12 @@ import java.util.ResourceBundle;
 /** Loads localized text and tracks the application's current language. */
 public final class I18n {
     /** Languages supported by the application interface. */
-    /** English user interface. */
-    /** Arabic user interface. */
-    public enum Language { EN, AR }
+    public enum Language {
+        /** English user interface. */
+        EN,
+        /** Arabic user interface. */
+        AR
+    }
 
     private static Language current = Language.EN;
     private static ResourceBundle bundle = load(Language.EN);
