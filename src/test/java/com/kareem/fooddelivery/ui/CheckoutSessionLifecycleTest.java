@@ -237,6 +237,10 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
             assertOrderContainsOnly(orderId, "Shawarma", 2);
             assertEquals(orderCount + 1, context.orders.findAll().size());
             assertLabel(I18n.t("payment.heading"));
+            assertTrue(containsLabel(checkoutPane(),
+                    I18n.t("checkout.activeOrder") + " #" + orderId));
+            assertTrue(containsLabel(checkoutPane(), I18n.t("checkout.newBasket") + " ("
+                    + I18n.t("checkout.separateFromActiveOrder") + " #" + orderId + ")"));
         });
     }
 
@@ -440,6 +444,71 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
         });
     }
 
+    @Test
+    void newOrderBillingFailureDoesNotShowPreviousPaymentSuccess() {
+        interact(() -> {
+            int orderCount = context.orders.findAll().size();
+            Long orderAId = placeOrder();
+            Order orderA = context.orderService.getOrder(orderAId);
+            BigDecimal orderATotal = orderA.getBill().getFinalTotal();
+
+            press("payment.payCash");
+
+            assertTrue(context.paymentService.isPaid(orderAId));
+            assertEquals(1, context.paymentService.getPayments(orderAId).size());
+
+            createOtherRestaurant();
+            context.selectedRestaurantId = testRestaurantId;
+            context.basket.add(new OrderItemRequest(testMenuItemId, 1));
+
+            FailOnceAfterBillMutationOrderRepository failingRepository =
+                    new FailOnceAfterBillMutationOrderRepository(context.orders);
+            setFinalField(context, "billing", new BillingService(
+                    failingRepository, context.restaurants, new DeliveryFeeCalculator()));
+
+            press("order.place");
+
+            Long orderBId = context.currentOrderId;
+            createdOrderIds.add(orderBId);
+            Order orderB = context.orderService.getOrder(orderBId);
+            assertNotEquals(orderAId, orderBId);
+            assertNotNull(failingRepository.billAtFailure);
+            assertNull(orderB.getBill());
+            assertEquals(OrderStatus.PENDING, orderB.getStatus());
+            assertEquals(testMenuItemId, orderB.getItems().get(0).getMenuItemId());
+            assertEquals(orderCount + 2, context.orders.findAll().size());
+            assertTrue(context.basket.isEmpty());
+            assertEquals(orderBId, context.checkoutSession.getOrderId());
+            assertEquals(I18n.t("order.created") + " #" + orderBId
+                            + ". " + I18n.t("billing.pending"),
+                    visibleStatusMessage());
+            assertFalse(hasLabel(I18n.t("payment.success")));
+            assertFalse(hasLabel(I18n.t("payment.heading")));
+            assertFalse(hasButton("payment.paid"));
+            assertFalse(hasButton("order.viewStatus"));
+            assertFalse(containsLabel(checkoutPane(), orderATotal.toPlainString()));
+            assertEquals(1, context.paymentService.getPayments(orderAId).size());
+            assertTrue(context.paymentService.isPaid(orderAId));
+
+            press("order.place");
+
+            orderB = context.orderService.getOrder(orderBId);
+            assertNotNull(orderB.getBill());
+            assertEquals(orderBId, context.checkoutSession.getOrderId());
+            assertEquals(orderCount + 2, context.orders.findAll().size());
+            assertEquals(2, failingRepository.saveAttempts);
+            assertEquals(1, context.paymentService.getPayments(orderAId).size());
+            assertEquals(0, context.paymentService.getPayments(orderBId).size());
+
+            press("payment.payCash");
+            assertTrue(context.paymentService.isPaid(orderBId));
+            assertEquals(1, context.paymentService.getPayments(orderAId).size());
+            assertEquals(1, context.paymentService.getPayments(orderBId).size());
+            press("payment.paid");
+            assertEquals(1, context.paymentService.getPayments(orderBId).size());
+        });
+    }
+
     private Long placeOrder() {
         fillAddress();
         press("location.select");
@@ -598,6 +667,13 @@ class CheckoutSessionLifecycleTest extends ApplicationTest {
                 .filter(Label.class::isInstance)
                 .map(Label.class::cast)
                 .anyMatch(candidate -> text.equals(candidate.getText()));
+    }
+
+    private boolean hasButton(String key) {
+        return checkoutPane().getChildren().stream()
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .anyMatch(button -> I18n.t(key).equals(button.getText()));
     }
 
     private CheckoutPane checkoutPane() {

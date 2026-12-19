@@ -18,6 +18,7 @@ class I18nKeysTest {
         String[] keys = {"nav.myOrders", "nav.orders", "orders.myHeading", "orders.manageHeading",
                 "order.customer", "order.manage", "status.PENDING", "status.DELIVERED",
                 "order.deliveryAddress", "tracking.liveUnavailable", "basket.singleRestaurant",
+                "checkout.activeOrder", "checkout.newBasket", "checkout.separateFromActiveOrder",
                 "checkout.orderCancelled", "checkout.sessionMismatch", "checkout.orderUnavailable"};
         for (String k : keys) {
             I18n.setLanguage(I18n.Language.EN);

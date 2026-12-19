@@ -191,6 +191,7 @@ public class CheckoutPane extends VBox {
                 }
 
                 Long orderId = placedOrder.getId();
+                clearPreviousCheckoutDisplay();
                 AppContext.INSTANCE.checkoutSession.startOrder(orderId);
                 AppContext.INSTANCE.currentOrderId = orderId;
                 AppContext.INSTANCE.basket.clear();
@@ -360,16 +361,22 @@ public class CheckoutPane extends VBox {
         statusLabel.getStyleClass().setAll("warning-label");
     }
 
+    private void clearPreviousCheckoutDisplay() {
+        removeCheckoutPaymentDetails();
+        statusLabel.setText("");
+        statusLabel.getStyleClass().setAll("muted");
+    }
+
     private void completeCheckout(Long persistedOrderId, Bill bill) {
         rebuildSummary();
         AppContext.INSTANCE.currentOrderId = persistedOrderId;
         statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId);
         statusLabel.getStyleClass().setAll("success-label");
-        showBillBreakdown(bill);
+        showBillBreakdown(persistedOrderId, bill);
         showPaymentSection(persistedOrderId, bill.getFinalTotal());
     }
 
-    private void showBillBreakdown(Bill bill) {
+    private void showBillBreakdown(Long orderId, Bill bill) {
         if (billCard != null) {
             getChildren().remove(billCard);
         }
@@ -377,6 +384,7 @@ public class CheckoutPane extends VBox {
         billCard.getStyleClass().add("card");
         billCard.setPadding(new Insets(14));
         billCard.getChildren().addAll(
+                new Label(I18n.t("checkout.activeOrder") + " #" + orderId),
                 billRow(I18n.t("bill.items"), bill.getItemsTotal()),
                 billRow(I18n.t("bill.delivery"), bill.getDeliveryFee()),
                 billRow(I18n.t("bill.discount"), bill.getDiscount()),
@@ -495,7 +503,13 @@ public class CheckoutPane extends VBox {
     private void rebuildSummary() {
         summaryCard.getChildren().clear();
 
-        Label summaryTitle = new Label(I18n.t("checkout.summary"));
+        String summaryHeading = I18n.t("checkout.summary");
+        Long activeOrderId = AppContext.INSTANCE.checkoutSession.getOrderId();
+        if (!AppContext.INSTANCE.basket.isEmpty() && activeOrderId != null) {
+            summaryHeading = I18n.t("checkout.newBasket") + " ("
+                    + I18n.t("checkout.separateFromActiveOrder") + " #" + activeOrderId + ")";
+        }
+        Label summaryTitle = new Label(summaryHeading);
         summaryTitle.getStyleClass().add("subheading");
         summaryCard.getChildren().add(summaryTitle);
 
