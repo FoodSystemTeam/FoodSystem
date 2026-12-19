@@ -76,8 +76,14 @@ public class BillingService {
         BigDecimal finalTotal = itemsTotal.add(deliveryFee).subtract(discount).max(BigDecimal.ZERO);
 
         Bill bill = new Bill(itemsTotal, deliveryFee, discount, Money.round(finalTotal), strategy.getName());
+        Bill previousBill = order.getBill();
         order.setBill(bill);
-        orderRepository.save(order);
+        try {
+            orderRepository.save(order);
+        } catch (RuntimeException failure) {
+            PersistenceRollback.restore(failure, () -> order.setBill(previousBill));
+            throw failure;
+        }
         return bill;
     }
 }

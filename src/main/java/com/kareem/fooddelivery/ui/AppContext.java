@@ -1,5 +1,7 @@
 package com.kareem.fooddelivery.ui;
 
+import com.kareem.fooddelivery.notification.OrderEventPublisher;
+import com.kareem.fooddelivery.util.SystemTimeProvider;
 import com.kareem.fooddelivery.config.DataSeeder;
 import com.kareem.fooddelivery.dto.OrderItemRequest;
 import com.kareem.fooddelivery.model.Address;
@@ -52,14 +54,18 @@ public final class AppContext {
     public final BillingService billing;
     public final DeliveryAssignmentService assignment;
     public final PaymentService paymentService;
+    public final OrderEventPublisher eventPublisher;
 
     public User currentUser;
 
     public final List<OrderItemRequest> basket = new ArrayList<>();
+    public final CheckoutSession checkoutSession = new CheckoutSession();
     public Long selectedRestaurantId;
+
     public void clearSession() {
         currentUser = null;
         basket.clear();
+        checkoutSession.clear();
         selectedRestaurantId = null;
         currentOrderId = null;
         deliveryAddress = null;
@@ -81,10 +87,11 @@ public final class AppContext {
         restaurantService = new RestaurantService(restaurants);
         menuService = new MenuService(menu, restaurants);
         orderValidator = new OrderValidator(menu);
-        statusService = new OrderStatusService(orders, drivers, notifier);
-        orderService = new OrderService(users, restaurants, orders, orderValidator, statusService);
+        eventPublisher = new OrderEventPublisher(notifier, restaurants);
+        statusService = new OrderStatusService(orders, drivers, eventPublisher);
+        orderService = new OrderService(users, restaurants, orders, orderValidator, statusService, eventPublisher, new SystemTimeProvider());
         billing = new BillingService(orders, restaurants, new DeliveryFeeCalculator());
-        assignment = new DeliveryAssignmentService(orders, restaurants, drivers, notifier);
+        assignment = new DeliveryAssignmentService(orders, restaurants, drivers, eventPublisher);
         paymentService = new PaymentService(orders, payments);
     }
 }

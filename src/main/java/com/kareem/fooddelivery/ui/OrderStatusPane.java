@@ -1,5 +1,6 @@
 package com.kareem.fooddelivery.ui;
 
+import com.kareem.fooddelivery.exception.DriverNotAssignedException;
 import com.kareem.fooddelivery.model.Order;
 import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.strategy.driver.NearestDriverStrategy;
@@ -177,7 +178,14 @@ public class OrderStatusPane extends VBox {
                 AppContext.INSTANCE.statusService.updateStatus(orderId, next);
                 refresh();
             } catch (Exception ex) {
-                showError(ex);
+                if (next == OrderStatus.OUT_FOR_DELIVERY && ex instanceof DriverNotAssignedException) {
+                    Label err = new Label(I18n.t("order.dispatchNeedsDriver"));
+                    err.getStyleClass().add("error-label");
+                    err.setWrapText(true);
+                    getChildren().add(err);
+                } else {
+                    showError(ex);
+                }
             }
         });
         getChildren().add(btn);

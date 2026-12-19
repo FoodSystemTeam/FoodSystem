@@ -136,6 +136,8 @@ class CheckoutPaneFxTest extends ApplicationTest {
         field("address.city").setText("Nablus");
         field("address.street").setText("Main Street");
         field("address.contact").setText(contact);
+        field("address.lat").setText("32.2211");
+        field("address.lon").setText("35.2544");
     }
 
     private TextField field(String key) {

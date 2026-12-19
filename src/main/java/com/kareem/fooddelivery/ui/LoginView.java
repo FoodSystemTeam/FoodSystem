@@ -1,6 +1,7 @@
 package com.kareem.fooddelivery.ui;
 
 import com.kareem.fooddelivery.exception.AuthenticationException;
+import com.kareem.fooddelivery.model.Role;
 import com.kareem.fooddelivery.model.User;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -248,12 +249,24 @@ public class LoginView {
         signInBtn.setOnAction(e -> {
             error.setVisible(false);
             error.setManaged(false);
+            AppContext.INSTANCE.clearSession();
             try {
                 User user = AppContext.INSTANCE.auth.login(emailInput.getText(), password.getText());
-                AppContext.INSTANCE.clearSession();
+
+                // Validate workspace selection matches authenticated user's role
+                Role selectedRole = "manager".equals(workspace) ? Role.MANAGER : Role.CUSTOMER;
+                if (user.getRole() != selectedRole) {
+                    AppContext.INSTANCE.clearSession();
+                    error.setText(I18n.t("login.error"));
+                    error.setVisible(true);
+                    error.setManaged(true);
+                    return;
+                }
+
                 AppContext.INSTANCE.currentUser = user;
                 FoodDeliveryApp.showMain();
             } catch (AuthenticationException ex) {
+                AppContext.INSTANCE.clearSession();
                 error.setText(I18n.t("login.error"));
                 error.setVisible(true);
                 error.setManaged(true);

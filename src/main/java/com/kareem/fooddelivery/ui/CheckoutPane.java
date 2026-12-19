@@ -1,14 +1,16 @@
 package com.kareem.fooddelivery.ui;
 
 import com.kareem.fooddelivery.dto.OrderItemRequest;
+import com.kareem.fooddelivery.exception.NotFoundException;
 import com.kareem.fooddelivery.model.Address;
 import com.kareem.fooddelivery.model.Bill;
 import com.kareem.fooddelivery.model.MenuItem;
 import com.kareem.fooddelivery.model.Order;
+import com.kareem.fooddelivery.model.OrderStatus;
 import com.kareem.fooddelivery.model.Payment;
-import com.kareem.fooddelivery.model.Restaurant;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -18,14 +20,20 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class CheckoutPane extends VBox {
     private final AppNavigator navigator;
+    private final List<Node> paymentSectionNodes = new ArrayList<>();
     private Label statusLabel;
-    private Long orderId;
+    private VBox billCard;
     private VBox summaryCard;
     private Label totalValue;
+    // Coordinate fields for customer location (Issue 02)
+    private TextField latField;
+    private TextField lonField;
 
     public CheckoutPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
@@ -89,15 +97,8 @@ public class CheckoutPane extends VBox {
                 if (!phone.matches("^[0-9+\\-\\s]{7,20}$")) {
                     throw new IllegalArgumentException(I18n.t("address.contactInvalid"));
                 }
+                Address addr = parseCustomerAddress(st, ci);
                 AppContext.INSTANCE.deliveryContactNumber = phone;
-                Restaurant restaurant = null;
-                try {
-                    restaurant = AppContext.INSTANCE.restaurantService.getById(AppContext.INSTANCE.selectedRestaurantId);
-                } catch (Exception ignored) {
-                }
-                double la = restaurant != null ? restaurant.getLatitude() : 0.0;
-                double lo = restaurant != null ? restaurant.getLongitude() : 0.0;
-                Address addr = new Address(st, ci, la, lo);
                 AppContext.INSTANCE.deliveryAddress = addr;
                 selectedLocationLabel.setText(I18n.t("location.review") + ": " + ci + ", " + st + " | " + phone);
                 statusLabel.setText(I18n.t("location.updated"));
@@ -109,6 +110,31 @@ public class CheckoutPane extends VBox {
         });
         getChildren().add(selectLocationBtn);
 
+        // Coordinate input fields for customer location (Issue 02)
+        Label coordLabel = new Label(I18n.t("address.lat") + " / " + I18n.t("address.lon"));
+        coordLabel.getStyleClass().add("muted");
+        getChildren().add(coordLabel);
+
+        latField = new TextField();
+        latField.setPromptText(I18n.t("address.lat"));
+        latField.getStyleClass().add("input");
+        if (currentAddress != null) {
+            latField.setText(Double.toString(currentAddress.getLatitude()));
+        }
+        getChildren().add(latField);
+
+        Label lonLabel = new Label(I18n.t("address.lon"));
+        lonLabel.getStyleClass().add("muted");
+        getChildren().add(lonLabel);
+
+        lonField = new TextField();
+        lonField.setPromptText(I18n.t("address.lon"));
+        lonField.getStyleClass().add("input");
+        if (currentAddress != null) {
+            lonField.setText(Double.toString(currentAddress.getLongitude()));
+        }
+        getChildren().add(lonField);
+
         Button placeBtn = new Button(I18n.t("order.place"));
         placeBtn.getStyleClass().add("primary-button");
         placeBtn.setMaxWidth(Double.MAX_VALUE);
@@ -117,6 +143,22 @@ public class CheckoutPane extends VBox {
         statusLabel.getStyleClass().add("muted");
 
         placeBtn.setOnAction(e -> {
+            CheckoutSession checkoutSession = AppContext.INSTANCE.checkoutSession;
+            if (checkoutSession.hasActiveOrder()) {
+                Order activeOrder = resolveActiveCheckout();
+                if (activeOrder != null) {
+                    if (activeOrder.getBill() == null) {
+                        recoverBill(activeOrder.getId());
+                    } else {
+                        statusLabel.setText(I18n.t("order.retry") + " #" + activeOrder.getId());
+                        statusLabel.getStyleClass().setAll("warning-label");
+                    }
+                    return;
+                }
+                if (checkoutSession.hasActiveOrder()) {
+                    return;
+                }
+            }
             if (AppContext.INSTANCE.basket.isEmpty()) {
                 statusLabel.setText(I18n.t("basket.empty"));
                 statusLabel.getStyleClass().setAll("error-label");
@@ -133,18 +175,8 @@ public class CheckoutPane extends VBox {
                     throw new IllegalArgumentException(I18n.t("address.contactInvalid"));
                 }
                 AppContext.INSTANCE.deliveryContactNumber = phone;
-                Address addr = AppContext.INSTANCE.deliveryAddress;
-                if (addr == null || !addr.getStreet().equals(st) || !addr.getCity().equals(ci)) {
-                    Restaurant restaurant = null;
-                    try {
-                        restaurant = AppContext.INSTANCE.restaurantService.getById(AppContext.INSTANCE.selectedRestaurantId);
-                    } catch (Exception ignored) {
-                    }
-                    double la = restaurant != null ? restaurant.getLatitude() : 0.0;
-                    double lo = restaurant != null ? restaurant.getLongitude() : 0.0;
-                    addr = new Address(st, ci, la, lo);
-                    AppContext.INSTANCE.deliveryAddress = addr;
-                }
+                Address addr = parseCustomerAddress(st, ci);
+                AppContext.INSTANCE.deliveryAddress = addr;
 
                 Long customerId = AppContext.INSTANCE.currentUser.getId();
                 Long restaurantId = AppContext.INSTANCE.selectedRestaurantId;
@@ -152,19 +184,21 @@ public class CheckoutPane extends VBox {
                     throw new IllegalStateException(I18n.t("restaurants.empty"));
                 }
                 List<OrderItemRequest> basket = List.copyOf(AppContext.INSTANCE.basket);
+                Order placedOrder = AppContext.INSTANCE.orderService.placeOrder(
+                        customerId, restaurantId, basket, addr);
+                if (placedOrder == null || placedOrder.getId() == null) {
+                    throw new IllegalStateException(I18n.t("order.creation.failed"));
+                }
 
-                Order order = AppContext.INSTANCE.orderService.placeOrder(customerId, restaurantId, basket, addr);
-                orderId = order.getId();
+                Long orderId = placedOrder.getId();
+                clearPreviousCheckoutDisplay();
+                AppContext.INSTANCE.checkoutSession.startOrder(orderId);
                 AppContext.INSTANCE.currentOrderId = orderId;
-                navigator.refreshNavigation();
                 AppContext.INSTANCE.basket.clear();
-
-                Bill bill = AppContext.INSTANCE.billing.calculateBill(orderId);
-                statusLabel.setText(I18n.t("order.created") + " #" + orderId);
-                statusLabel.getStyleClass().setAll("success-label");
-
-                showBillBreakdown(bill);
-                showPaymentSection(orderId, bill.getFinalTotal());
+                AppContext.INSTANCE.selectedRestaurantId = null;
+                rebuildSummary();
+                navigator.refreshNavigation();
+                recoverBill(orderId);
             } catch (Exception ex) {
                 statusLabel.setText(I18n.t("error.generic") + ": " + ex.getMessage());
                 statusLabel.getStyleClass().setAll("error-label");
@@ -172,13 +206,185 @@ public class CheckoutPane extends VBox {
         });
 
         getChildren().addAll(placeBtn, statusLabel);
+        restoreActiveCheckout();
     }
 
-    private void showBillBreakdown(Bill bill) {
-        VBox billCard = new VBox(6);
+    private Address parseCustomerAddress(String street, String city) {
+        String latText = latField == null ? "" : latField.getText().trim();
+        String lonText = lonField == null ? "" : lonField.getText().trim();
+        if (latText.isEmpty() || lonText.isEmpty()) {
+            throw new IllegalArgumentException(I18n.t("address.invalidCoords"));
+        }
+        try {
+            double lat = Double.parseDouble(latText);
+            double lon = Double.parseDouble(lonText);
+            if (!Double.isFinite(lat) || !Double.isFinite(lon)) {
+                throw new IllegalArgumentException(I18n.t("address.invalidCoords"));
+            }
+            if (lat < -90.0 || lat > 90.0) {
+                throw new IllegalArgumentException(I18n.t("address.invalidLat"));
+            }
+            if (lon < -180.0 || lon > 180.0) {
+                throw new IllegalArgumentException(I18n.t("address.invalidLon"));
+            }
+            return new Address(street, city, lat, lon);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(I18n.t("address.invalidCoords"), ex);
+        }
+    }
+
+    private void restoreActiveCheckout() {
+        Order activeOrder = resolveActiveCheckout();
+        if (activeOrder == null) {
+            return;
+        }
+
+        Bill bill = activeOrder.getBill();
+        if (bill == null) {
+            showBillingPending(activeOrder.getId());
+        } else {
+            completeCheckout(activeOrder.getId(), bill);
+        }
+    }
+
+    private Order resolveActiveCheckout() {
+        CheckoutSession checkoutSession = AppContext.INSTANCE.checkoutSession;
+        Long activeOrderId = checkoutSession.getOrderId();
+        if (activeOrderId == null) {
+            return null;
+        }
+
+        Order order;
+        try {
+            order = AppContext.INSTANCE.orderService.getOrder(activeOrderId);
+        } catch (NotFoundException ex) {
+            releaseUnavailableOrder(activeOrderId);
+            showCheckoutMessage("checkout.orderUnavailable", "warning-label");
+            return null;
+        } catch (RuntimeException ex) {
+            showError(ex);
+            return null;
+        }
+
+        if (AppContext.INSTANCE.currentUser == null
+                || !Objects.equals(order.getCustomerId(), AppContext.INSTANCE.currentUser.getId())) {
+            clearMismatchedOrder(activeOrderId);
+            showCheckoutMessage("checkout.sessionMismatch", "error-label");
+            return null;
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            checkoutSession.clearIfOrder(activeOrderId);
+            showCheckoutMessage("checkout.orderCancelled", "warning-label");
+            return null;
+        }
+        try {
+            if (AppContext.INSTANCE.paymentService.isPaid(activeOrderId)) {
+                checkoutSession.clearIfOrder(activeOrderId);
+                showCheckoutMessage("payment.success", "success-label");
+                return null;
+            }
+        } catch (RuntimeException ex) {
+            showError(ex);
+            return null;
+        }
+        if (order.getStatus().isFinal() && order.getBill() == null) {
+            releaseUnavailableOrder(activeOrderId);
+            showCheckoutMessage("checkout.orderUnavailable", "warning-label");
+            return null;
+        }
+
+        AppContext.INSTANCE.currentOrderId = activeOrderId;
+        return order;
+    }
+
+    private void recoverBill(Long persistedOrderId) {
+        Bill bill;
+        try {
+            Order order = resolveActiveCheckout();
+            if (order == null || !persistedOrderId.equals(order.getId())) {
+                return;
+            }
+            bill = order.getBill();
+            if (bill == null) {
+                AppContext.INSTANCE.billing.calculateBill(persistedOrderId);
+                Order billedOrder = resolveActiveCheckout();
+                if (billedOrder == null || !persistedOrderId.equals(billedOrder.getId())) {
+                    return;
+                }
+                bill = billedOrder.getBill();
+                if (bill == null) {
+                    throw new IllegalStateException(I18n.t("billing.pending"));
+                }
+            }
+        } catch (RuntimeException billEx) {
+            showBillingPending(persistedOrderId);
+            return;
+        }
+        completeCheckout(persistedOrderId, bill);
+    }
+
+    private void showCheckoutMessage(String key, String styleClass) {
+        statusLabel.setText(I18n.t(key));
+        statusLabel.getStyleClass().setAll(styleClass);
+    }
+
+    private void clearMismatchedOrder(Long activeOrderId) {
+        releaseUnavailableOrder(activeOrderId);
+    }
+
+    private void releaseUnavailableOrder(Long activeOrderId) {
+        AppContext.INSTANCE.checkoutSession.clearIfOrder(activeOrderId);
+        removeCheckoutPaymentDetails();
+        if (Objects.equals(AppContext.INSTANCE.currentOrderId, activeOrderId)) {
+            AppContext.INSTANCE.currentOrderId = null;
+            navigator.refreshNavigation();
+        }
+    }
+
+    private void removeCheckoutPaymentDetails() {
+        if (billCard != null) {
+            getChildren().remove(billCard);
+            billCard = null;
+        }
+        getChildren().removeAll(paymentSectionNodes);
+        paymentSectionNodes.clear();
+    }
+
+    private void showError(RuntimeException ex) {
+        statusLabel.setText(I18n.t("error.generic") + ": " + ex.getMessage());
+        statusLabel.getStyleClass().setAll("error-label");
+    }
+
+    private void showBillingPending(Long persistedOrderId) {
+        statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId
+                + ". " + I18n.t("billing.pending"));
+        statusLabel.getStyleClass().setAll("warning-label");
+    }
+
+    private void clearPreviousCheckoutDisplay() {
+        removeCheckoutPaymentDetails();
+        statusLabel.setText("");
+        statusLabel.getStyleClass().setAll("muted");
+    }
+
+    private void completeCheckout(Long persistedOrderId, Bill bill) {
+        rebuildSummary();
+        AppContext.INSTANCE.currentOrderId = persistedOrderId;
+        statusLabel.setText(I18n.t("order.created") + " #" + persistedOrderId);
+        statusLabel.getStyleClass().setAll("success-label");
+        showBillBreakdown(persistedOrderId, bill);
+        showPaymentSection(persistedOrderId, bill.getFinalTotal());
+    }
+
+    private void showBillBreakdown(Long orderId, Bill bill) {
+        if (billCard != null) {
+            getChildren().remove(billCard);
+        }
+        billCard = new VBox(6);
         billCard.getStyleClass().add("card");
         billCard.setPadding(new Insets(14));
         billCard.getChildren().addAll(
+                new Label(I18n.t("checkout.activeOrder") + " #" + orderId),
                 billRow(I18n.t("bill.items"), bill.getItemsTotal()),
                 billRow(I18n.t("bill.delivery"), bill.getDeliveryFee()),
                 billRow(I18n.t("bill.discount"), bill.getDiscount()),
@@ -200,14 +406,18 @@ public class CheckoutPane extends VBox {
     }
 
     private void showPaymentSection(Long oid, BigDecimal due) {
+        getChildren().removeAll(paymentSectionNodes);
+        paymentSectionNodes.clear();
+
         Label payHeading = new Label(I18n.t("payment.heading"));
         payHeading.getStyleClass().add("subheading");
-        getChildren().add(payHeading);
 
-        TextField amount = new TextField(due.toPlainString());
+        // Issue 04: Check if payment was already processed
+        boolean paymentProcessed = isPaymentProcessed(oid);
+
+        TextField amount = new TextField(due != null ? due.toPlainString() : "");
         amount.setPromptText(I18n.t("payment.amount"));
         amount.getStyleClass().add("input");
-        getChildren().add(amount);
 
         Button payBtn = new Button(I18n.t("payment.payCash"));
         payBtn.getStyleClass().add("primary-button");
@@ -215,15 +425,54 @@ public class CheckoutPane extends VBox {
         Label payStatus = new Label();
         payStatus.setWrapText(true);
 
+        // Issue 04: Disable button after successful payment, re-enable on failure
+        if (paymentProcessed) {
+            payBtn.setDisable(true);
+            payBtn.setText(I18n.t("payment.paid"));
+        } else {
+            payBtn.setDisable(false);
+            payBtn.setText(I18n.t("payment.payCash"));
+        }
+
         payBtn.setOnAction(e -> {
             try {
+                if (oid == null) {
+                    throw new IllegalStateException(I18n.t("order.creation.failed"));
+                }
+                Order order = AppContext.INSTANCE.orderService.getOrder(oid);
+                if (AppContext.INSTANCE.currentUser == null
+                        || !Objects.equals(order.getCustomerId(), AppContext.INSTANCE.currentUser.getId())) {
+                    clearMismatchedOrder(oid);
+                    showCheckoutMessage("checkout.sessionMismatch", "error-label");
+                    return;
+                }
+                if (order.getStatus() == OrderStatus.CANCELLED) {
+                    AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
+                    removeCheckoutPaymentDetails();
+                    showCheckoutMessage("checkout.orderCancelled", "warning-label");
+                    return;
+                }
+                if (AppContext.INSTANCE.paymentService.isPaid(oid)) {
+                    payBtn.setDisable(true);
+                    payStatus.setText(I18n.t("payment.success"));
+                    payStatus.getStyleClass().setAll("success-label");
+                    AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
+                    return;
+                }
                 BigDecimal amt = new BigDecimal(amount.getText().trim());
                 Payment payment = AppContext.INSTANCE.paymentService.payCash(oid, amt);
+                AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
                 payStatus.setText(I18n.t("payment.success") + " (" + payment.getStatus() + ")");
                 payStatus.getStyleClass().setAll("success-label");
+
+                // Issue 04: Disable button after successful payment
+                payBtn.setDisable(true);
+                payBtn.setText(I18n.t("payment.paid"));
             } catch (Exception ex) {
                 payStatus.setText(I18n.t("payment.failed") + ": " + ex.getMessage());
                 payStatus.getStyleClass().setAll("error-label");
+                // Issue 04: Re-enable button on failure
+                payBtn.setDisable(false);
             }
         });
 
@@ -231,7 +480,18 @@ public class CheckoutPane extends VBox {
         statusBtn.getStyleClass().add("secondary-button");
         statusBtn.setOnAction(e -> navigator.showOrderStatus(oid));
 
-        getChildren().addAll(payBtn, payStatus, statusBtn);
+        paymentSectionNodes.addAll(List.of(payHeading, amount, payBtn, payStatus, statusBtn));
+        getChildren().addAll(paymentSectionNodes);
+        if (paymentProcessed) {
+            AppContext.INSTANCE.checkoutSession.clearIfOrder(oid);
+        }
+    }
+
+    // Track payment state - simple in-memory check
+    private boolean isPaymentProcessed(Long orderId) {
+        if (orderId == null) return false;
+        List<Payment> payments = AppContext.INSTANCE.paymentService.getPayments(orderId);
+        return payments.stream().anyMatch(p -> p.getStatus() == com.kareem.fooddelivery.model.PaymentStatus.PAID);
     }
 
     /**
@@ -243,7 +503,13 @@ public class CheckoutPane extends VBox {
     private void rebuildSummary() {
         summaryCard.getChildren().clear();
 
-        Label summaryTitle = new Label(I18n.t("checkout.summary"));
+        String summaryHeading = I18n.t("checkout.summary");
+        Long activeOrderId = AppContext.INSTANCE.checkoutSession.getOrderId();
+        if (!AppContext.INSTANCE.basket.isEmpty() && activeOrderId != null) {
+            summaryHeading = I18n.t("checkout.newBasket") + " ("
+                    + I18n.t("checkout.separateFromActiveOrder") + " #" + activeOrderId + ")";
+        }
+        Label summaryTitle = new Label(summaryHeading);
         summaryTitle.getStyleClass().add("subheading");
         summaryCard.getChildren().add(summaryTitle);
 
