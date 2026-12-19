@@ -1,0 +1,103 @@
+@startuml 04b-pattern-strategy
+title FoodSystem - Strategy pattern - pricing, discount, delivery fee, driver selection, payment, time
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+}
+hide empty members
+
+left to right direction
+' ================= STRATEGY =================
+package "STRATEGY (context -> strategy interface -> concrete strategies)" #FFF3E0 {
+  interface PricingStrategy {
+    +getName(): String
+    +adjustDeliveryFee(baseFee: BigDecimal): BigDecimal  <<default>>
+    +calculateDiscount(itemsTotal: BigDecimal): BigDecimal  <<default>>
+  }
+  class NormalPricingStrategy
+  class ExpressPricingStrategy {
+    -MULTIPLIER = 2
+  }
+  class PeakHourPricingStrategy {
+    -timeProvider: TimeProvider
+    -peakStart: LocalTime
+    -peakEnd: LocalTime
+    -multiplier: BigDecimal
+  }
+  class PromotionalPricingStrategy {
+    -percent: BigDecimal
+  }
+  interface DiscountStrategy {
+    +calculateDiscount(itemsSubtotal: BigDecimal): BigDecimal
+  }
+  class NoDiscountStrategy
+  class PercentageDiscountStrategy {
+    -percent: BigDecimal
+  }
+  class FixedAmountDiscountStrategy {
+    -amount: BigDecimal
+  }
+  interface DeliveryPricingStrategy {
+    +calculate(distanceKm: double): BigDecimal
+  }
+  class FlatRateDeliveryPricingStrategy {
+    -fee: BigDecimal
+  }
+  class "DeliveryFeeCalculator\n(package: service)" as DeliveryFeeCalculator {
+    -baseFee: BigDecimal
+    -perKm: BigDecimal
+  }
+  interface DriverSelectionStrategy {
+    +select(eligibleDrivers: List<Driver>, restaurant: Restaurant, deliveryAddress: Address): Optional<Driver>
+  }
+  class NearestDriverStrategy
+  class FastestDriverStrategy
+  interface "PaymentProcessor\n(package: service)" as PaymentProcessor {
+    +process(method, amountDue, amountTendered): PaymentStatus
+  }
+  class "CashPaymentProcessor\n(only implementation)" as CashPaymentProcessor
+  interface TimeProvider {
+    +now(): LocalDateTime
+  }
+  class SystemTimeProvider
+
+  class BillingService <<context>> {
+    -feeCalculator: DeliveryPricingStrategy
+  }
+  class DeliveryAssignmentService <<context>>
+  class PaymentService <<context>> {
+    -processor: PaymentProcessor
+    -timeProvider: TimeProvider
+  }
+
+  PricingStrategy <|.. NormalPricingStrategy
+  PricingStrategy <|.. ExpressPricingStrategy
+  PricingStrategy <|.. PeakHourPricingStrategy
+  PricingStrategy <|.. PromotionalPricingStrategy
+  DiscountStrategy <|.. NoDiscountStrategy
+  DiscountStrategy <|.. PercentageDiscountStrategy
+  DiscountStrategy <|.. FixedAmountDiscountStrategy
+  DeliveryPricingStrategy <|.. FlatRateDeliveryPricingStrategy
+  DeliveryPricingStrategy <|.. DeliveryFeeCalculator
+  DriverSelectionStrategy <|.. NearestDriverStrategy
+  DriverSelectionStrategy <|.. FastestDriverStrategy
+  PaymentProcessor <|.. CashPaymentProcessor
+  TimeProvider <|.. SystemTimeProvider
+
+  BillingService --> DeliveryPricingStrategy : field (injected)
+  BillingService ..> PricingStrategy : method param
+  BillingService ..> DiscountStrategy : method param
+  DeliveryAssignmentService ..> DriverSelectionStrategy : method param
+  PaymentService --> PaymentProcessor : field (injected)
+  PaymentService --> TimeProvider : field (injected)
+  PeakHourPricingStrategy --> TimeProvider : field (injected)
+}
+
+note bottom of PeakHourPricingStrategy
+  No-arg constructor leaves timeProvider = null and then
+  adjustDeliveryFee always applies the multiplier (line 39).
+end note
+
+@enduml

@@ -1,0 +1,37 @@
+@startuml 04a-pattern-factory
+title FoodSystem - Factory pattern (Simple Factory) - OrderFactory
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+}
+hide empty members
+
+' ================= FACTORY =================
+package "SIMPLE FACTORY (not GoF Factory Method / Abstract Factory)" #EFEBE9 {
+  class OrderFactory {
+    +create(type: OrderType, customerId, restaurantId, items, address, scheduledFor): Order
+  }
+  class Order
+  class StandardOrder
+  class ExpressOrder
+  class ScheduledOrder
+  class OrderService
+  enum OrderType {
+    STANDARD
+    EXPRESS
+    SCHEDULED
+  }
+  Order <|-- StandardOrder
+  Order <|-- ExpressOrder
+  Order <|-- ScheduledOrder
+  OrderService --> OrderFactory : -orderFactory
+  OrderFactory ..> StandardOrder : <<create>> default
+  OrderFactory ..> ExpressOrder : <<create>> case EXPRESS
+  OrderFactory ..> ScheduledOrder : <<create>> case SCHEDULED
+  OrderFactory ..> OrderType : switch(type)
+}
+
+
+@enduml

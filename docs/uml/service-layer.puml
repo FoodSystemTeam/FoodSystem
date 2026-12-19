@@ -1,0 +1,215 @@
+@startuml 02-service-layer
+title FoodSystem - Service Layer (package com.kareem.fooddelivery.service)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1565C0
+}
+skinparam package {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+}
+hide empty members
+left to right direction
+
+package "service" {
+  class AuthService {
+    -userRepository: UserRepository
+    +AuthService(userRepository)
+    +login(username: String, password: String): User
+  }
+  class RestaurantService {
+    -restaurantRepository: RestaurantRepository
+    +getOpenRestaurants(): List<Restaurant>
+    +getById(id: Long): Restaurant
+  }
+  class MenuService {
+    -menuItemRepository: MenuItemRepository
+    -restaurantRepository: RestaurantRepository
+    +getAvailableMenu(restaurantId: Long): List<MenuItem>
+  }
+  class OrderValidator {
+    -menuItemRepository: MenuItemRepository
+    +validateAndBuildItems(restaurant, requests: List<OrderItemRequest>): List<OrderItem>
+    +validateDeliveryPolicies(restaurant, address, itemsTotal): void
+    -validateAddress(address): void
+  }
+  class OrderService {
+    -userRepository: UserRepository
+    -restaurantRepository: RestaurantRepository
+    -orderRepository: OrderRepository
+    -validator: OrderValidator
+    -statusService: OrderStatusService
+    -orderFactory: OrderFactory
+    -eventPublisher: OrderEventPublisher
+    -timeProvider: TimeProvider
+    +OrderService(... 7 overloaded constructors, main one takes 8 args)
+    +placeOrder(customerId, restaurantId, requests, address): Order
+    +placeOrder(type: OrderType, customerId, restaurantId, requests, address, scheduledFor): Order
+    +cancelOrder(orderId: Long): Order
+    +getOrder(orderId: Long): Order
+  }
+  class OrderStatusService {
+    -orderRepository: OrderRepository
+    -driverRepository: DriverRepository
+    -eventPublisher: OrderEventPublisher
+    +OrderStatusService(orderRepository, driverRepository, notificationService)
+    +OrderStatusService(orderRepository, driverRepository, eventPublisher)
+    +updateStatus(orderId: Long, newStatus: OrderStatus): Order
+    +applyStatus(order: Order, newStatus: OrderStatus): Order
+    -{static} customerPublisher(NotificationService): OrderEventPublisher
+  }
+  class DeliveryAssignmentService {
+    -orderRepository: OrderRepository
+    -restaurantRepository: RestaurantRepository
+    -driverRepository: DriverRepository
+    -eventPublisher: OrderEventPublisher
+    +assignDriver(orderId: Long, driverId: Long): Order
+    +assignDriver(orderId: Long, strategy: DriverSelectionStrategy): Order
+    -isEligible(driver, restaurant, order): boolean
+    -assign(order, driver, restaurant): Order
+    -loadAssignableOrder(orderId): Order
+    -loadRestaurant(order): Restaurant
+    -{static} customerPublisher(NotificationService): OrderEventPublisher
+  }
+  class BillingService {
+    -orderRepository: OrderRepository
+    -restaurantRepository: RestaurantRepository
+    -feeCalculator: DeliveryPricingStrategy
+    +BillingService(orderRepo, restaurantRepo, feeCalculator: DeliveryFeeCalculator)
+    +BillingService(orderRepo, restaurantRepo, feeCalculator: DeliveryPricingStrategy)
+    +calculateBill(orderId: Long): Bill
+    +calculateBill(orderId: Long, strategy: PricingStrategy): Bill
+    +calculateBill(orderId: Long, strategy: PricingStrategy, discount: DiscountStrategy): Bill
+    -calculateBillInternal(...): Bill
+  }
+  class PaymentService {
+    -orderRepository: OrderRepository
+    -paymentRepository: PaymentRepository
+    -processor: PaymentProcessor
+    -timeProvider: TimeProvider
+    +payCash(orderId: Long, amountTendered: BigDecimal): Payment
+    +isPaid(orderId: Long): boolean
+    +getPayments(orderId: Long): List<Payment>
+  }
+  interface PaymentProcessor {
+    +process(method: PaymentMethod, amountDue: BigDecimal, amountTendered: BigDecimal): PaymentStatus
+  }
+  class CashPaymentProcessor {
+    +process(method, amountDue, amountTendered): PaymentStatus
+  }
+  class DeliveryFeeCalculator {
+    -baseFee: BigDecimal
+    -perKm: BigDecimal
+    +DeliveryFeeCalculator()
+    +DeliveryFeeCalculator(baseFee, perKm)
+    +calculate(distanceKm: double): BigDecimal
+  }
+  class ServiceMessages <<package-private, final>> {
+    ~{static} ORDER_NOT_FOUND: String
+    ~{static} RESTAURANT_NOT_FOUND: String
+  }
+  class PersistenceRollback <<package-private, final>> {
+    ~{static} restore(failure: RuntimeException, restoreField: Runnable): void
+  }
+}
+
+package "repository (interfaces only)" #F3E5F5 {
+  interface UserRepository
+  interface RestaurantRepository
+  interface MenuItemRepository
+  interface OrderRepository
+  interface DriverRepository
+  interface PaymentRepository
+}
+
+package "other packages (stubs)" #ECEFF1 {
+  class OrderFactory <<factory>>
+  class OrderEventPublisher <<observer subject>>
+  class OrderEvent
+  class OrderItemRequest <<dto>>
+  interface DriverSelectionStrategy <<strategy>>
+  interface PricingStrategy <<strategy>>
+  interface DiscountStrategy <<strategy>>
+  interface DeliveryPricingStrategy <<strategy>>
+  class NormalPricingStrategy
+  interface TimeProvider
+  class SystemTimeProvider
+  class Bill
+  class Payment
+}
+
+package "VIOLATIONS: concrete classes used by services" #FFEBEE {
+  class InMemoryDriverRepository
+  class CustomerNotificationObserver
+}
+
+' ---- fields (association: real attribute) ----
+AuthService --> UserRepository
+RestaurantService --> RestaurantRepository
+MenuService --> MenuItemRepository
+MenuService --> RestaurantRepository
+OrderValidator --> MenuItemRepository
+OrderService --> UserRepository
+OrderService --> RestaurantRepository
+OrderService --> OrderRepository
+OrderService --> OrderValidator
+OrderService --> OrderStatusService
+OrderService --> OrderFactory
+OrderService --> OrderEventPublisher
+OrderService --> TimeProvider
+OrderStatusService --> OrderRepository
+OrderStatusService --> DriverRepository
+OrderStatusService --> OrderEventPublisher
+DeliveryAssignmentService --> OrderRepository
+DeliveryAssignmentService --> RestaurantRepository
+DeliveryAssignmentService --> DriverRepository
+DeliveryAssignmentService --> OrderEventPublisher
+BillingService --> OrderRepository
+BillingService --> RestaurantRepository
+BillingService --> DeliveryPricingStrategy
+PaymentService --> OrderRepository
+PaymentService --> PaymentRepository
+PaymentService --> PaymentProcessor
+PaymentService --> TimeProvider
+
+' ---- realizations inside the package ----
+PaymentProcessor <|.. CashPaymentProcessor
+DeliveryPricingStrategy <|.. DeliveryFeeCalculator
+
+' ---- dependencies (parameter / local variable / new) ----
+OrderService ..> OrderItemRequest : <<param>>
+OrderValidator ..> OrderItemRequest : <<param>>
+OrderService ..> OrderEvent : <<create>>
+OrderStatusService ..> OrderEvent : <<create>>
+DeliveryAssignmentService ..> OrderEvent : <<create>>
+DeliveryAssignmentService ..> DriverSelectionStrategy : <<param>>
+BillingService ..> PricingStrategy : <<param>>
+BillingService ..> DiscountStrategy : <<param>>
+BillingService ..> NormalPricingStrategy : <<create>> default
+BillingService ..> Bill : <<create>>
+PaymentService ..> Payment : <<create>>
+PaymentService ..> CashPaymentProcessor : <<create>> default ctor
+PaymentService ..> SystemTimeProvider : <<create>> default ctor
+OrderService ..> SystemTimeProvider : <<create>> default ctor
+OrderService ..> OrderFactory : <<create>> default ctor
+OrderService ..> ServiceMessages
+OrderStatusService ..> PersistenceRollback
+DeliveryAssignmentService ..> PersistenceRollback
+
+' ---- violations ----
+OrderService ..> InMemoryDriverRepository #red : <<create>>\nOrderService.java:43 (Sprint-2 ctor)
+OrderStatusService ..> CustomerNotificationObserver #red : <<create>>\nOrderStatusService.java:37
+DeliveryAssignmentService ..> CustomerNotificationObserver #red : <<create>>\nDeliveryAssignmentService.java:80
+
+note right of OrderService
+  placeOrder() uses `instanceof ScheduledOrder`
+  (OrderService.java:118) - type test instead of polymorphism.
+end note
+note bottom of DeliveryFeeCalculator
+  Located in package service but implements
+  strategy.pricing.DeliveryPricingStrategy.
+end note
+@enduml
