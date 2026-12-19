@@ -3,6 +3,7 @@ package com.kareem.fooddelivery.util;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+/** Utility methods for consistent monetary rounding. */
 public final class Money {
     private Money() { }
 

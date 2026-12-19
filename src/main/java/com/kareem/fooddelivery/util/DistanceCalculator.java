@@ -1,5 +1,6 @@
 package com.kareem.fooddelivery.util;
 
+/** Utility for calculating great-circle distances between geographic coordinates. */
 public final class DistanceCalculator {
     private static final double EARTH_RADIUS_KM = 6371.0;
 

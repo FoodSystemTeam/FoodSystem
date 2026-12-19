@@ -12,6 +12,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+/** Manager dashboard with navigation for order management and delivery tracking. */
 public class ManagerView implements AppNavigator {
     private final BorderPane root = new BorderPane();
     private final VBox content = new VBox();
@@ -20,6 +21,11 @@ public class ManagerView implements AppNavigator {
     private Button trackingNav;
     private String activeNav = "orders";
 
+    /**
+     * Builds the manager dashboard.
+     *
+     * @throws com.kareem.fooddelivery.exception.AuthorizationException if there is no manager session
+     */
     public ManagerView() {
         RoleGuard.requireManager();
         root.getStyleClass().add("main-root");
@@ -151,5 +157,8 @@ public class ManagerView implements AppNavigator {
         updateNavStyles();
     }
 
+    /** Returns the root layout for the manager dashboard.
+     * @return dashboard root layout
+     */
     public BorderPane getRoot() { return root; }
 }

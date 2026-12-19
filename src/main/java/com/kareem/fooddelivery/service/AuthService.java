@@ -11,10 +11,23 @@ public class AuthService {
 
     private final UserRepository userRepository;
 
+    /**
+     * Creates an authentication service backed by a user repository.
+     *
+     * @param userRepository repository used to find users by username
+     */
     public AuthService(UserRepository userRepository) {
         this.userRepository = userRepository;
     }
 
+    /**
+     * Authenticates a user using the supplied credentials.
+     *
+     * @param username account username
+     * @param password plaintext password supplied for verification
+     * @return the authenticated user
+     * @throws AuthenticationException if either credential is invalid or no matching user exists
+     */
     public User login(String username, String password) {
         if (username == null || username.trim().isEmpty() || password == null || password.isEmpty()) {
             throw new AuthenticationException(INVALID_MSG);

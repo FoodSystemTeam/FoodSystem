@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+/** Displays, searches, and filters the restaurant catalog for customers. */
 public class RestaurantCatalogPane extends VBox {
     private final AppNavigator navigator;
     private List<Restaurant> allRestaurants = new ArrayList<>();
@@ -28,6 +29,12 @@ public class RestaurantCatalogPane extends VBox {
     private String activeChip = "all";
     private final TextField search = new TextField();
 
+    /**
+     * Creates the restaurant catalog.
+     *
+     * @param navigator navigation handler used to open a restaurant
+     * @throws com.kareem.fooddelivery.exception.AuthorizationException if there is no customer session
+     */
     public RestaurantCatalogPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
         this.navigator = navigator;

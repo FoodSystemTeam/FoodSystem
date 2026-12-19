@@ -7,8 +7,15 @@ import java.util.Locale;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
 
+/** Loads localized text and tracks the application's current language. */
 public final class I18n {
-    public enum Language { EN, AR }
+    /** Languages supported by the application interface. */
+    public enum Language {
+        /** English user interface. */
+        EN,
+        /** Arabic user interface. */
+        AR
+    }
 
     private static Language current = Language.EN;
     private static ResourceBundle bundle = load(Language.EN);
@@ -16,8 +23,16 @@ public final class I18n {
 
     private I18n() { }
 
+    /** Returns the currently selected language.
+     * @return current language
+     */
     public static Language current() { return current; }
 
+    /**
+     * Selects the language used for subsequent translations.
+     *
+     * @param language language to select
+     */
     public static void setLanguage(Language language) {
         current = language;
         bundle = load(language);
@@ -26,8 +41,17 @@ public final class I18n {
         }
     }
 
+    /** Checks whether the current language uses right-to-left layout.
+     * @return {@code true} for right-to-left layout
+     */
     public static boolean isRtl() { return current == Language.AR; }
 
+    /**
+     * Resolves a translation key in the selected language.
+     *
+     * @param key translation key
+     * @return localized value, falling back to English and then to the key itself
+     */
     public static String t(String key) {
         try {
             return bundle.getString(key);

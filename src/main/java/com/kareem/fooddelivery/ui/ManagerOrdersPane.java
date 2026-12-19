@@ -14,9 +14,16 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 
+/** Displays orders and manager actions for processing them. */
 public class ManagerOrdersPane extends VBox {
     private final AppNavigator navigator;
 
+    /**
+     * Creates the manager-order list.
+     *
+     * @param navigator navigation handler for order actions
+     * @throws com.kareem.fooddelivery.exception.AuthorizationException if there is no manager session
+     */
     public ManagerOrdersPane(AppNavigator navigator) {
         RoleGuard.requireManager();
         this.navigator = navigator;

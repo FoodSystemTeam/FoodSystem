@@ -8,6 +8,13 @@ import java.util.Objects;
 public class FlatRateDeliveryPricingStrategy implements DeliveryPricingStrategy {
     private final BigDecimal fee;
 
+    /**
+     * Creates a strategy that charges the same fee for every trip.
+     *
+     * @param fee delivery fee
+     * @throws NullPointerException if {@code fee} is {@code null}
+     * @throws IllegalArgumentException if {@code fee} is negative
+     */
     public FlatRateDeliveryPricingStrategy(BigDecimal fee) {
         this.fee = Money.round(Objects.requireNonNull(fee, "fee"));
         if (fee.signum() < 0) {
