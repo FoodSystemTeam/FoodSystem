@@ -4,9 +4,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+/** Utility for producing SHA-256 password digests used by the current application. */
 public final class PasswordHasher {
     private PasswordHasher() { }
 
+    /**
+     * Hashes a string with SHA-256 and returns its lowercase hexadecimal representation.
+     *
+     * @param input value to hash
+     * @return hexadecimal SHA-256 digest
+     */
     public static String sha256(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

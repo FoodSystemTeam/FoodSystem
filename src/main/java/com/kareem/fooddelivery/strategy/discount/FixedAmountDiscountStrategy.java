@@ -8,6 +8,12 @@ import java.util.Objects;
 public class FixedAmountDiscountStrategy implements DiscountStrategy {
     private final BigDecimal amount;
 
+    /**
+     * Creates a strategy that applies a fixed discount, capped at the item subtotal.
+     *
+     * @param amount fixed discount amount
+     * @throws IllegalArgumentException if the amount is negative
+     */
     public FixedAmountDiscountStrategy(BigDecimal amount) {
         this.amount = Money.round(Objects.requireNonNull(amount, "amount"));
         if (amount.signum() < 0) {

@@ -14,9 +14,16 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Displays orders belonging to the signed-in customer. */
 public class CustomerOrdersPane extends VBox {
     private final AppNavigator navigator;
 
+    /**
+     * Creates the customer-order list.
+     *
+     * @param navigator navigation handler for order actions
+     * @throws com.kareem.fooddelivery.exception.AuthorizationException if there is no customer session
+     */
     public CustomerOrdersPane(AppNavigator navigator) {
         RoleGuard.requireCustomer();
         this.navigator = navigator;

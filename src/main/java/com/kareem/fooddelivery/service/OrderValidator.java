@@ -17,6 +17,11 @@ import java.util.List;
 public class OrderValidator {
     private final MenuItemRepository menuItemRepository;
 
+    /**
+     * Creates a validator backed by the menu-item repository.
+     *
+     * @param menuItemRepository repository used to find requested menu items
+     */
     public OrderValidator(MenuItemRepository menuItemRepository) {
         this.menuItemRepository = menuItemRepository;
     }
@@ -43,6 +48,15 @@ public class OrderValidator {
         return items;
     }
 
+    /**
+     * Checks the destination and enforces the restaurant's delivery radius and minimum order value.
+     *
+     * @param restaurant restaurant fulfilling the order
+     * @param address delivery destination
+     * @param itemsTotal subtotal of the requested items
+     * @throws DeliveryPolicyException if the address is invalid, outside the delivery zone,
+     *         or the subtotal is below the restaurant minimum
+     */
     public void validateDeliveryPolicies(Restaurant restaurant, Address address, BigDecimal itemsTotal) {
         validateAddress(address);
         double distance = DistanceCalculator.distanceKm(

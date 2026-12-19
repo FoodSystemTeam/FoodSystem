@@ -12,6 +12,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+/** Customer dashboard with navigation for restaurants, checkout, orders, and tracking. */
 public class MainView implements AppNavigator {
     private final BorderPane root = new BorderPane();
     private final VBox content = new VBox();
@@ -22,6 +23,11 @@ public class MainView implements AppNavigator {
     private Button trackingNav;
     private String activeNav = "restaurants";
 
+    /**
+     * Builds the customer dashboard.
+     *
+     * @throws com.kareem.fooddelivery.exception.AuthorizationException if there is no customer session
+     */
     public MainView() {
         RoleGuard.requireCustomer();
         root.getStyleClass().add("main-root");
@@ -154,5 +160,8 @@ public class MainView implements AppNavigator {
         updateNavStyles();
     }
 
+    /** Returns the root layout for the customer dashboard.
+     * @return dashboard root layout
+     */
     public BorderPane getRoot() { return root; }
 }

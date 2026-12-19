@@ -9,6 +9,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 
+/** Quantity control with bounded values and keyboard increment/decrement support. */
 public class QuantitySelector extends HBox {
     private final IntegerProperty value = new SimpleIntegerProperty(1);
     private final int min;
@@ -17,6 +18,13 @@ public class QuantitySelector extends HBox {
     private final Label valueLabel;
     private final Button plusBtn;
 
+    /**
+     * Creates a selector with the supplied bounds and initial value.
+     *
+     * @param min minimum permitted quantity
+     * @param max maximum permitted quantity
+     * @param initial initial quantity, clamped to the bounds
+     */
     public QuantitySelector(int min, int max, int initial) {
         this.min = min;
         this.max = max;
@@ -65,16 +73,29 @@ public class QuantitySelector extends HBox {
         updateDisabled();
     }
 
+    /** Returns the current quantity.
+     * @return current quantity
+     */
     public int getValue() { return value.get(); }
+    /**
+     * Sets the quantity, clamping it to the configured bounds.
+     *
+     * @param v requested quantity
+     */
     public void setValue(int v) {
         int clamped = Math.max(min, Math.min(max, v));
         value.set(clamped);
     }
+    /** Returns the observable property containing the current quantity.
+     * @return quantity property
+     */
     public IntegerProperty valueProperty() { return value; }
 
+    /** Increases the quantity by one unless it is already at the maximum. */
     public void increment() {
         if (getValue() < max) setValue(getValue() + 1);
     }
+    /** Decreases the quantity by one unless it is already at the minimum. */
     public void decrement() {
         if (getValue() > min) setValue(getValue() - 1);
     }
