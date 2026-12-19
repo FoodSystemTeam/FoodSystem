@@ -1,0 +1,86 @@
+@startuml 04c-pattern-observer
+title FoodSystem - Observer pattern (publish/subscribe) - order events and notifications
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+}
+hide empty members
+
+' ================= OBSERVER =================
+package "OBSERVER (publish/subscribe variant, push model)" #FCE4EC {
+  class OrderEventPublisher <<subject: concrete class, no Subject interface>> {
+    -observers: CopyOnWriteArrayList<OrderObserver>
+    +OrderEventPublisher()
+    +OrderEventPublisher(notifications: NotificationService, restaurants: RestaurantRepository)
+    +subscribe(observer: OrderObserver): void
+    +unsubscribe(observer: OrderObserver): void
+    +notifyObservers(event: OrderEvent): void
+  }
+  interface OrderObserver {
+    +onOrderEvent(event: OrderEvent): void
+  }
+  class CustomerNotificationObserver {
+    -notifications: NotificationService
+  }
+  class DriverNotificationObserver {
+    -notifications: NotificationService
+  }
+  class RestaurantNotificationObserver {
+    -notifications: NotificationService
+    -restaurants: RestaurantRepository
+  }
+  class OrderEvent <<final>> {
+    -order: Order
+    -type: OrderEventType
+    -previousStatus: OrderStatus
+    -newStatus: OrderStatus
+    -driver: Driver
+    -restaurant: Restaurant
+  }
+  enum OrderEventType {
+    ORDER_PLACED
+    STATUS_CHANGED
+    DRIVER_ASSIGNED
+  }
+  interface NotificationService {
+    +send(userId: Long, message: String): void
+  }
+  class ConsoleNotificationService
+
+  class OrderStatusService <<publishes>>
+  class "OrderService (publisher user)" as OrderService2
+  class "DeliveryAssignmentService (publisher user)" as DeliveryAssignmentService2
+
+  OrderObserver <|.. CustomerNotificationObserver
+  OrderObserver <|.. DriverNotificationObserver
+  OrderObserver <|.. RestaurantNotificationObserver
+  NotificationService <|.. ConsoleNotificationService
+
+  OrderEventPublisher o-- "0..*" OrderObserver : observers
+  OrderEventPublisher ..> OrderEvent : <<use>> notifyObservers(event)
+  OrderObserver ..> OrderEvent : <<use>>
+  OrderEvent --> "1" OrderEventType : type
+  CustomerNotificationObserver --> "1" NotificationService
+  DriverNotificationObserver --> "1" NotificationService
+  RestaurantNotificationObserver --> "1" NotificationService
+
+  OrderService2 --> OrderEventPublisher
+  OrderStatusService --> OrderEventPublisher
+  DeliveryAssignmentService2 --> OrderEventPublisher
+  OrderService2 ..> OrderEvent : <<create>> ORDER_PLACED
+  OrderStatusService ..> OrderEvent : <<create>> STATUS_CHANGED
+  DeliveryAssignmentService2 ..> OrderEvent : <<create>> DRIVER_ASSIGNED
+}
+
+note bottom of OrderEventPublisher
+  The 2-arg constructor itself creates CustomerNotificationObserver,
+  RestaurantNotificationObserver and DriverNotificationObserver
+  (OrderEventPublisher.java:18-22) -> subject depends on concrete observers
+  and on RestaurantRepository.
+  UI runtime (AppContext.java:84-87) wires ONLY CustomerNotificationObserver.
+end note
+
+
+@enduml

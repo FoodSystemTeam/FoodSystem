@@ -1,0 +1,291 @@
+@startuml 01-domain-model
+title FoodSystem - Domain Model (package com.kareem.fooddelivery.model)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #2E7D32
+}
+skinparam package {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+hide empty members
+
+package "model" {
+  interface Identifiable {
+    +getId(): Long
+    +setId(id: Long): void
+  }
+
+  class User {
+    -id: Long
+    -username: String
+    -passwordHash: String
+    -fullName: String
+    -role: Role
+    +User(username, passwordHash, fullName, role)
+    +getUsername(): String
+    +getPasswordHash(): String
+    +getFullName(): String
+    +getRole(): Role
+  }
+
+  class Restaurant {
+    -id: Long
+    -name: String
+    -open: boolean
+    -latitude: double
+    -longitude: double
+    -deliveryRadiusKm: double
+    -minOrderValue: BigDecimal
+    -managerId: Long
+    +Restaurant(name, open, lat, lon, radiusKm, minOrderValue)
+    +Restaurant(name, open, lat, lon, radiusKm, minOrderValue, managerId)
+    +isOpen(): boolean
+    +setOpen(open: boolean): void
+    +getManagerId(): Long
+  }
+
+  class MenuItem {
+    -id: Long
+    -restaurantId: Long
+    -name: String
+    -price: BigDecimal
+    -available: boolean
+    +MenuItem(restaurantId, name, price, available)
+    +isAvailable(): boolean
+    +setAvailable(available: boolean): void
+  }
+
+  class Order {
+    -id: Long
+    -customerId: Long
+    -restaurantId: Long
+    -items: List<OrderItem>
+    -deliveryAddress: Address
+    -status: OrderStatus
+    -createdAt: LocalDateTime
+    -driverId: Long
+    -bill: Bill
+    +Order(customerId, restaurantId, items, deliveryAddress)
+    +getTotal(): BigDecimal
+    +getTotalQuantity(): int
+    +getAdditionalDeliveryFee(): BigDecimal
+    +getType(): OrderType
+    +validateTypeRules(): void
+    +getStatus(): OrderStatus
+    +setStatus(status: OrderStatus): void
+    +getDriverId(): Long
+    +setDriverId(driverId: Long): void
+    +getBill(): Bill
+    +setBill(bill: Bill): void
+  }
+
+  class StandardOrder {
+    +StandardOrder(customerId, restaurantId, items, address)
+  }
+
+  class ExpressOrder {
+    +{static} EXPRESS_FEE: BigDecimal = 5.00
+    +ExpressOrder(customerId, restaurantId, items, address)
+    +getAdditionalDeliveryFee(): BigDecimal
+    +getType(): OrderType
+  }
+
+  class ScheduledOrder {
+    -scheduledFor: LocalDateTime
+    +ScheduledOrder(customerId, restaurantId, items, address, scheduledFor)
+    +getScheduledFor(): LocalDateTime
+    +getType(): OrderType
+    +validateTypeRules(): void
+    +validateTypeRules(now: LocalDateTime): void
+  }
+
+  class OrderItem {
+    -menuItemId: Long
+    -name: String
+    -unitPrice: BigDecimal
+    -quantity: int
+    +OrderItem(menuItemId, name, unitPrice, quantity)
+    +getSubtotal(): BigDecimal
+  }
+
+  class Address {
+    -street: String
+    -city: String
+    -latitude: double
+    -longitude: double
+    +Address(street, city, latitude, longitude)
+  }
+
+  class Bill {
+    -itemsTotal: BigDecimal
+    -deliveryFee: BigDecimal
+    -discount: BigDecimal
+    -finalTotal: BigDecimal
+    -pricingStrategy: String
+    +Bill(itemsTotal, deliveryFee, discount, finalTotal, pricingStrategy)
+  }
+
+  class Payment {
+    -id: Long
+    -orderId: Long
+    -method: PaymentMethod
+    -amount: BigDecimal
+    -status: PaymentStatus
+    -createdAt: LocalDateTime
+    +Payment(orderId, method, amount, status)
+    +Payment(orderId, method, amount, status, timeProvider)
+  }
+
+  class Driver {
+    -id: Long
+    -name: String
+    -status: DriverStatus
+    -latitude: double
+    -longitude: double
+    -speedKmh: double
+    +Driver(name, latitude, longitude, speedKmh)
+    +canDeliver(tripDistanceKm: double, itemCount: int): boolean
+    #withinLimits(tripDistanceKm, itemCount, maxTripKm, maxItems): boolean
+    +isAvailable(): boolean
+    +setStatus(status: DriverStatus): void
+    +setLocation(latitude: double, longitude: double): void
+  }
+
+  class BicycleDriver {
+    -{static} SPEED_KMH = 15.0
+    +{static} MAX_TRIP_KM = 5.0
+    +{static} MAX_ITEMS = 5
+    +BicycleDriver(name, latitude, longitude)
+    +canDeliver(double, int): boolean
+  }
+  class MotorcycleDriver {
+    -{static} SPEED_KMH = 40.0
+    +{static} MAX_TRIP_KM = 15.0
+    +{static} MAX_ITEMS = 10
+    +MotorcycleDriver(name, latitude, longitude)
+    +canDeliver(double, int): boolean
+  }
+  class CarDriver {
+    -{static} SPEED_KMH = 50.0
+    +{static} MAX_TRIP_KM = 50.0
+    +{static} MAX_ITEMS = 30
+    +CarDriver(name, latitude, longitude)
+    +canDeliver(double, int): boolean
+  }
+  class ElectricVehicleDriver {
+    +{static} MAX_ITEMS = 20
+    -batteryRangeKm: double
+    +ElectricVehicleDriver(name, latitude, longitude, batteryRangeKm)
+    +canDeliver(double, int): boolean
+  }
+
+  enum OrderStatus {
+    PENDING
+    CONFIRMED
+    PREPARING
+    READY
+    OUT_FOR_DELIVERY
+    DELIVERED
+    CANCELLED
+    +isCancellable(): boolean
+    +isFinal(): boolean
+    +canTransitionTo(next: OrderStatus): boolean
+  }
+  enum OrderType {
+    STANDARD
+    EXPRESS
+    SCHEDULED
+  }
+  enum DriverStatus {
+    AVAILABLE
+    BUSY
+  }
+  enum Role {
+    CUSTOMER
+    MANAGER
+  }
+  enum PaymentMethod {
+    CASH
+  }
+  enum PaymentStatus {
+    PAID
+    FAILED
+  }
+}
+
+' ---- external stubs (package util) used by the model ----
+package "util (external to model)" #ECEFF1 {
+  interface TimeProvider {
+    +now(): LocalDateTime
+  }
+  class SystemTimeProvider
+}
+
+' ---- generalization / realization (evidence: "extends"/"implements" in source) ----
+Identifiable <|.. User
+Identifiable <|.. Restaurant
+Identifiable <|.. MenuItem
+Identifiable <|.. Order
+Identifiable <|.. Driver
+Identifiable <|.. Payment
+
+Order <|-- StandardOrder
+Order <|-- ExpressOrder
+Order <|-- ScheduledOrder
+
+Driver <|-- BicycleDriver
+Driver <|-- MotorcycleDriver
+Driver <|-- CarDriver
+Driver <|-- ElectricVehicleDriver
+
+TimeProvider <|.. SystemTimeProvider
+
+' ---- object-reference relationships (a real field of the other class) ----
+' Composition (PROBABLE): list is defensively copied + unmodifiable (Order.java:45); OrderItem has no id and no repository.
+' Items are however created outside Order (OrderValidator.validateAndBuildItems) -> composition is a modelling choice.
+Order "1" *-- "1..*" OrderItem : items\n(1..* enforced by OrderValidator,\nnot by Order's constructor)
+
+' Association: Address is an immutable value, not created by Order, no back reference.
+Order "*" --> "1" Address : deliveryAddress\n(non-null enforced only by OrderValidator)
+
+' Association (NOT composition): Bill is created by BillingService and injected via setBill (BillingService.java:79).
+Order "1" --> "0..1" Bill : bill\n(null until BillingService runs)
+
+Order "*" --> "1" OrderStatus : status
+Driver "*" --> "1" DriverStatus : status
+User "*" --> "1" Role : role
+Payment "*" --> "1" PaymentMethod : method
+Payment "*" --> "1" PaymentStatus : status
+
+' Dependency, NOT a field: Order has no OrderType attribute; getType() only returns the constant.
+Order ..> OrderType : <<return>> getType()
+
+' ---- logical references through Long ids (NO object field in the code) ----
+' [UNCERTAIN: multiplicities inferred from usage, not enforced by the model classes]
+Order ..> User : customerId\n<<by id>>
+Order ..> Restaurant : restaurantId\n<<by id>>
+Order ..> Driver : driverId 0..1\n<<by id>>
+OrderItem ..> MenuItem : menuItemId\n<<by id>>
+MenuItem ..> Restaurant : restaurantId\n<<by id>>
+Restaurant ..> User : managerId 0..1\n<<by id>>
+Payment ..> Order : orderId\n<<by id>>
+
+' ---- model -> util dependencies (constructor / method use) ----
+Payment ..> TimeProvider : <<use>>\nconstructor param
+Payment ..> SystemTimeProvider : <<create>>\n4-arg constructor
+ScheduledOrder ..> SystemTimeProvider : <<create>>\nvalidateTypeRules()
+
+note bottom of StandardOrder
+  Verified: StandardOrder declares only its constructor.
+  getType() = STANDARD and fee 0 are inherited from Order.
+end note
+
+note bottom of Order
+  Order is concrete (not abstract): tests call new Order(...)
+  (e.g. src/test/.../CheckoutTest.java:28).
+end note
+@enduml

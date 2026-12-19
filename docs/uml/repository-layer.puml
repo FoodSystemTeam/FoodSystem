@@ -1,0 +1,130 @@
+@startuml 03-repository-layer
+title FoodSystem - Repository Layer (package com.kareem.fooddelivery.repository)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #6A1B9A
+}
+skinparam package {
+  BackgroundColor #F3E5F5
+  BorderColor #6A1B9A
+}
+hide empty members
+left to right direction
+
+package "repository" {
+  interface "Repository<T extends Identifiable>" as Repository {
+    +save(entity: T): T
+    +findById(id: Long): Optional<T>
+    +findAll(): List<T>
+  }
+
+  abstract class "InMemoryRepository<T extends Identifiable>" as InMemoryRepository {
+    #store: Map<Long, T> = new LinkedHashMap
+    -sequence: long
+    +save(entity: T): T  <<synchronized>>
+    +findById(id: Long): Optional<T>  <<synchronized>>
+    +findAll(): List<T>  <<synchronized>>
+  }
+
+  interface UserRepository {
+    +findByUsername(username: String): Optional<User>
+  }
+  interface RestaurantRepository <<no extra operations>>
+  interface MenuItemRepository {
+    +findByRestaurantId(restaurantId: Long): List<MenuItem>
+  }
+  interface OrderRepository <<no extra operations>>
+  interface DriverRepository {
+    +findAvailable(): List<Driver>
+  }
+  interface PaymentRepository {
+    +findByOrderId(orderId: Long): List<Payment>
+  }
+
+  class InMemoryUserRepository {
+    +findByUsername(username: String): Optional<User>
+  }
+  class InMemoryRestaurantRepository
+  class InMemoryMenuItemRepository {
+    +findByRestaurantId(restaurantId: Long): List<MenuItem>
+  }
+  class InMemoryOrderRepository
+  class InMemoryDriverRepository {
+    +findAvailable(): List<Driver>
+  }
+  class InMemoryPaymentRepository {
+    +findByOrderId(orderId: Long): List<Payment>
+  }
+}
+
+package "model (stubs)" #E8F5E9 {
+  interface Identifiable
+  class User
+  class Restaurant
+  class MenuItem
+  class Order
+  class Driver
+  class Payment
+}
+
+' --- generic bound / binding ---
+Repository ..> Identifiable : T extends
+Repository <|.. InMemoryRepository
+
+' --- interface specialisation: "extends Repository<X>" ---
+Repository <|-- UserRepository : <<bind T->User>>
+Repository <|-- RestaurantRepository : <<bind T->Restaurant>>
+Repository <|-- MenuItemRepository : <<bind T->MenuItem>>
+Repository <|-- OrderRepository : <<bind T->Order>>
+Repository <|-- DriverRepository : <<bind T->Driver>>
+Repository <|-- PaymentRepository : <<bind T->Payment>>
+
+' --- implementations: "extends InMemoryRepository<X> implements XRepository" ---
+InMemoryRepository <|-- InMemoryUserRepository : <<bind T->User>>
+InMemoryRepository <|-- InMemoryRestaurantRepository : <<bind T->Restaurant>>
+InMemoryRepository <|-- InMemoryMenuItemRepository : <<bind T->MenuItem>>
+InMemoryRepository <|-- InMemoryOrderRepository : <<bind T->Order>>
+InMemoryRepository <|-- InMemoryDriverRepository : <<bind T->Driver>>
+InMemoryRepository <|-- InMemoryPaymentRepository : <<bind T->Payment>>
+
+UserRepository <|.. InMemoryUserRepository
+RestaurantRepository <|.. InMemoryRestaurantRepository
+MenuItemRepository <|.. InMemoryMenuItemRepository
+OrderRepository <|.. InMemoryOrderRepository
+DriverRepository <|.. InMemoryDriverRepository
+PaymentRepository <|.. InMemoryPaymentRepository
+
+' --- managed entity types (generic argument = dependency) ---
+UserRepository ..> User
+RestaurantRepository ..> Restaurant
+MenuItemRepository ..> MenuItem
+OrderRepository ..> Order
+DriverRepository ..> Driver
+PaymentRepository ..> Payment
+
+Identifiable <|.. User
+Identifiable <|.. Restaurant
+Identifiable <|.. MenuItem
+Identifiable <|.. Order
+Identifiable <|.. Driver
+Identifiable <|.. Payment
+
+note bottom of InMemoryRepository
+  save(): assigns the next id when entity.getId() == null,
+  skipping ids already in the map, then store.put(...).
+  Storage is a LinkedHashMap, so findAll() keeps insertion order.
+end note
+
+note right of OrderRepository
+  OrderRepository and RestaurantRepository declare no operations of their own
+  (verified in source). Their API is only the inherited save/findById/findAll.
+end note
+
+note bottom of InMemoryDriverRepository
+  Used directly (concrete) by OrderService
+  (OrderService.java:19, :43) - bypasses the DriverRepository abstraction.
+end note
+@enduml
